@@ -1,6 +1,6 @@
 ---
 name: frontend-development
-description: Use when designing or implementing frontend applications, React/Vue/Next/Vite pages, components, routing, state ownership, UI structure, styling, forms, interactions, responsive behavior, or prototype-to-code work.
+description: Use when designing or implementing frontend applications, React/Vue/Next/Vite pages, components, routing, state ownership, user flows, information hierarchy, page layouts, styling, forms, interactions, responsive behavior, or prototype-to-code work.
 ---
 
 # Frontend Development
@@ -12,6 +12,14 @@ description: Use when designing or implementing frontend applications, React/Vue
 - 优先复用项目模式：沿用既有框架、目录、组件库、请求层、状态层、消息层、样式 tokens 和测试命令。
 - 保持真实闭环：状态、权限、流程、归属、结果由后端契约、数据库、前端消费链路或可解释的本地 demo 状态闭环；不要用 toast、假按钮、缓存或 mock 代替真实结果。
 - 最小完整单元交付：按可验证的功能切片完成，不扩大无关重构；删除/拆分前用 `rg` 查 imports、JSX、生成声明和 auto-import 暴露项。
+
+## 从用户任务设计页面
+
+1. 先用一句话说清使用场景。谁在什么情况下从哪里进入，要对哪个对象完成什么操作，凭什么确认成功，完成后去哪里。结合已有业务规则、权限、使用频率和设备确定主流程。局部修改只梳理受影响的步骤。
+2. 按用户做决定的顺序组织信息。先让人认出当前对象和状态，再就近提供判断依据与下一步操作。把需要比较的信息放在一起，次要细节按需展开。字段分组采用用户熟悉的概念，避免直接照搬接口字段顺序或数据库表结构。
+3. 沿主流程选择交互。连续处理多条记录时优先保留列表上下文，需要跨区对照或长时间编辑时为内容留出足够空间。减少重复录入、往返跳转和记忆负担，同时保留必要的风险提示与确认。提前设计等待、空结果、无权限、失败重试和取消返回中适用的状态。
+4. 遇到拿不准的交互或排版，先定位具体难点。项目设计系统和同类页面缺少合适范例时，按联网规则用去敏的任务描述查阅官方设计系统、无障碍指南或成熟产品的公开操作示例。比较任务、数据量和设备是否相近，再按可发现性、操作成本、误操作风险和恢复难度取舍。说明借鉴了什么、为何适用及出处，遵循用户指定的设计、项目约束和业务权限。无法联网时说明依据和待验证之处。
+5. 用一条可复现的任务路径检验方案。例如连续审核时，从筛选列表打开一条记录，核对并提交后，用户应能看到处理结果并继续下一条。若提交失败，应能定位原因、保留可重用的输入并重试。
 
 ## 工程结构
 

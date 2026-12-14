@@ -1,6 +1,6 @@
 ---
 name: frontend-validation-optimization
-description: Use when validating frontend changes, testing rendered UI, debugging frontend runtime behavior, checking responsive layout/screenshots, reviewing code quality, or optimizing redundant React/TypeScript props, derived state, aliases, callbacks, and low-value wrappers.
+description: Use when validating frontend changes, testing user journeys and rendered UI, debugging frontend runtime behavior, checking responsive layout/screenshots, reviewing code quality, or optimizing redundant React/TypeScript props, derived state, aliases, callbacks, and low-value wrappers.
 ---
 
 # Frontend Validation Optimization
@@ -26,6 +26,12 @@ description: Use when validating frontend changes, testing rendered UI, debuggin
 - 参考驱动实现要对照布局比例、文案、颜色、密度、组件层级、交互状态和响应式表现；偏差先修再交付。
 - 导出、保存、提交、删除、复核、支付、发布等高风险动作要验证确认态、成功态、失败/校验态和数据结果。
 - Browser 插件可用时优先做浏览器运行态验证；不可用或连接失败时降级到 Playwright；Playwright 也不可用、但目标 dev server 确认正在运行且已加载最新代码（对比进程启动时间和源文件 mtime）时，可降级为直接调用真实接口（如 curl 命中本地后端）验证返回数据和状态流转，仍需在最终说明里点明是接口级验证、未覆盖 UI 渲染。
+
+## 按用户任务验收
+
+- 按 `frontend-development` 中确定的用户角色、入口和完成条件，从用户能看到的入口操作到结果。检查能否认出当前对象、找到主操作、看到必要的判断依据并确认结果。直达内部地址只能验证深链，不能证明入口好找。
+- 用接近实际的数据量、文案长度和目标视口检查整页。对照操作顺序检查阅读、比较、焦点和滚动路径，记录需要猜测、反复跳转、重复输入或记住上一屏信息的步骤。优化已有流程时用相同任务复测，核对是否减少了这些负担。
+- 按改动风险覆盖相关的空状态、失败、取消或返回场景。检查用户能否理解原因、修正后继续，并按业务约定保留筛选、位置和仍有权编辑的输入。提交后核对实际结果。交付时说明已走通的路径和未验证的场景，区分原型演练与真实数据验证。
 
 ## 视觉还原与布局核验
 

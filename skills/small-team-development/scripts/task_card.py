@@ -1,0 +1,108 @@
+"""在现有项目没有任务卡时创建 Markdown 记录，并读取下一项可交付工作。"""
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+QUEUE_HEADING = "## 交付顺序"
+TASK = re.compile(r"^- \[([ xX])\][ \t]+(\S.*)$")
+SECTION = re.compile(r"^#{1,2}[ \t]+")
+
+
+def single_line(value):
+    """确保一个命令行字段只占模板的一行。"""
+    value = value.strip()
+    if not value or len(value.splitlines()) != 1:
+        raise argparse.ArgumentTypeError("请输入一行非空文字")
+    return value
+
+
+def create_card(path, title, goal, items):
+    """按已知目标生成卡片，保留已有文件内容。"""
+    queue = "".join(f"- [ ] {item}\n" for item in items)
+    content = (
+        f"# {title}\n\n"
+        "## 目标与范围\n\n"
+        f"- 目标｜{goal}\n"
+        "- 本次边界与权威依据｜\n"
+        "- 负责人｜\n\n"
+        f"{QUEUE_HEADING}\n\n"
+        f"{queue}"
+        "<!-- 按优先顺序写顶层复选项。受阻时以 **阻塞** 开头并记录原因。 -->\n\n"
+        "## 实现边界\n\n"
+        "- 真实入口、负责业务规则的模块与数据源｜\n"
+        "<!-- 涉及契约、权限或持久数据变化时，补充影响、兼容性与恢复方式。 -->\n\n"
+        "## 功能验收\n\n"
+        "- 场景与可观察结果｜\n"
+        "- 复现步骤、环境与实测结果｜\n"
+    )
+    with path.open("x", encoding="utf-8") as card:
+        card.write(content)
+
+
+def report_next_item(path):
+    """只读取任务队列。依赖未满足的事项由执行者先标记为阻塞。"""
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    try:
+        start = next(index for index, line in enumerate(lines) if line.rstrip() == QUEUE_HEADING)
+    except StopIteration:
+        raise ValueError(f"找不到「{QUEUE_HEADING[3:]}」小节") from None
+
+    blocked = []
+    checked = 0
+    for line in lines[start + 1:]:
+        if SECTION.match(line):
+            break
+        task = TASK.match(line)
+        if not task:
+            continue
+        mark, item = task.groups()
+        if mark.lower() == "x":
+            checked += 1
+        elif item.startswith("**阻塞**"):
+            blocked.append(item)
+        else:
+            print(item)
+            return
+
+    if blocked:
+        print("暂无可执行项。队列中的阻塞原因如下。")
+        for item in blocked:
+            print(f"- {item}")
+    elif checked:
+        print(f"交付顺序中的 {checked} 项已勾选，请按实测证据收口。")
+    else:
+        print("交付顺序暂无条目。")
+
+
+def main():
+    """解析创建或读取任务卡的命令，报告输入和文件错误。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    subcommands = parser.add_subparsers(dest="action", required=True)
+    create = subcommands.add_parser("new", help="创建任务卡")
+    create.add_argument("file", type=Path, help="新 Markdown 文件路径")
+    create.add_argument("--title", type=single_line, required=True, help="任务标题")
+    create.add_argument("--goal", type=single_line, required=True, help="可观察的交付目标")
+    create.add_argument("--item", type=single_line, action="append", default=[], help="一项可独立验收的结果，可重复")
+    next_item = subcommands.add_parser("next", help="从任务卡读取下一项")
+    next_item.add_argument("file", type=Path, help="任务卡路径")
+    args = parser.parse_args()
+
+    try:
+        if args.action == "new":
+            create_card(args.file, args.title, args.goal, args.item)
+            print(f"已创建任务卡 {args.file}")
+        else:
+            report_next_item(args.file)
+    except FileExistsError:
+        print(f"任务卡已存在，请在原文件维护 {args.file}", file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as error:
+        print(f"任务卡操作失败｜{error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

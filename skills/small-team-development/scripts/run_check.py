@@ -1,0 +1,128 @@
+"""运行一条项目验收命令并按需追加 JSONL 证据。"""
+
+import argparse
+from datetime import datetime, timezone
+import json
+from os import SEEK_END
+from pathlib import Path
+import signal
+import subprocess
+import sys
+from time import monotonic
+
+
+STATUS_LABELS = {
+    "passed": "通过",
+    "failed": "失败",
+    "not_started": "未启动",
+    "interrupted": "中断",
+}
+INTERRUPT_SIGNALS = (-signal.SIGINT, -signal.SIGTERM)
+
+
+def run_command(command: list[str], cwd: Path) -> int:
+    """将包装器收到的终止请求转发给前台命令，并等待其退出。"""
+    process = None
+    interrupted = False
+    forwarded = False
+
+    def forward_termination(_signum, _frame):
+        nonlocal interrupted, forwarded
+        interrupted = True
+        if process is not None and not forwarded:
+            forwarded = True
+            try:
+                process.terminate()
+            except ProcessLookupError:
+                pass
+
+    previous_handler = signal.signal(signal.SIGTERM, forward_termination)
+    try:
+        with subprocess.Popen(command, cwd=str(cwd)) as process:
+            if interrupted:
+                forward_termination(signal.SIGTERM, None)
+            returncode = process.wait()
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
+
+    return -signal.SIGTERM if interrupted else returncode
+
+
+def main() -> int:
+    """按原参数启动前台命令，保留实际退出状态和可复查的执行摘要。"""
+    parser = argparse.ArgumentParser(
+        description="运行一条验收命令。证据文件的相对路径以调用位置为基准。",
+        usage="%(prog)s --label TEXT [--cwd PATH] [--evidence FILE] -- COMMAND [ARGS...]",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--label", required=True, help="验收项名称")
+    parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="命令工作目录，默认当前目录")
+    parser.add_argument("--evidence", type=Path, help="追加结果的 JSONL 文件，默认仅在终端报告")
+    arguments = sys.argv[1:]
+    separator = arguments.index("--") if "--" in arguments else len(arguments)
+    options = parser.parse_args(arguments[:separator])
+    command = arguments[separator + 1:]
+    if not command or not command[0]:
+        parser.error("请在 -- 后指定验收命令")
+    if not options.label.strip():
+        parser.error("验收项名称不能为空")
+
+    evidence = None
+    try:
+        cwd = options.cwd.resolve()
+        if options.evidence:
+            evidence = options.evidence.open("a+b", buffering=0)
+            if evidence.seek(0, SEEK_END):
+                evidence.seek(-1, SEEK_END)
+                if evidence.read(1) != b"\n":
+                    raise OSError("证据文件末行缺少换行，请确认末条记录完整并补齐换行后重试")
+    except (OSError, RuntimeError) as error:
+        if evidence is not None:
+            evidence.close()
+        print(f"验收命令未启动。无法准备执行目录或证据文件：{error}", file=sys.stderr)
+        return 2
+
+    started_at = datetime.now(timezone.utc)
+    start = monotonic()
+    status = "not_started"
+    try:
+        returncode = run_command(command, cwd)
+    except KeyboardInterrupt:
+        exit_code = 130
+        status = "interrupted"
+    except OSError as error:
+        missing_command = isinstance(error, FileNotFoundError) and error.filename != str(cwd)
+        exit_code = 127 if missing_command else 126
+        print(f"验收命令未启动（工作目录 {cwd}）：{error}", file=sys.stderr)
+    else:
+        exit_code = returncode if returncode >= 0 else 128 - returncode
+        if returncode in INTERRUPT_SIGNALS:
+            status = "interrupted"
+        else:
+            status = "passed" if returncode == 0 else "failed"
+
+    duration = round(monotonic() - start, 3)
+    record = {
+        "label": options.label,
+        "cwd": str(cwd),
+        "started_at": started_at.isoformat(),
+        "duration_seconds": duration,
+        "status": status,
+        "exit_code": exit_code,
+    }
+    if evidence is not None:
+        try:
+            with evidence:
+                line = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
+                if evidence.write(line) != len(line):
+                    raise OSError("证据记录未完整写入")
+        except (OSError, UnicodeError) as error:
+            print(f"验收证据写入失败。命令状态{STATUS_LABELS[status]}，退出码 {exit_code}。{error}", file=sys.stderr)
+            return exit_code or 1
+
+    print(f"{options.label}｜{STATUS_LABELS[status]}｜退出码 {exit_code}｜{duration:.3f} 秒", file=sys.stderr)
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

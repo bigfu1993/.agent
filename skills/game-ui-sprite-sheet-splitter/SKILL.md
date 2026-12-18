@@ -17,5 +17,5 @@ description: 将游戏 UI 合图或雪碧图切为独立透明 PNG，校验并�
 ## 交付与复核
 
 1. 切图契约记录源页与合图、模式参数、输出目录、ZIP 路径和人工检查。全局清单登记 `kind: sprite-sheet` 与 `kind: package`。改名同步映射、清单、契约和引用，重新打包。
-2. 优先用项目校验器。缺同类检查时按[适用格式和命令](references/slice-rules.md)运行[只读检查](scripts/check_package.py)，比对映射、契约、清单、单件 PNG 和 ZIP。失败查因复测。仍须试解压、核对清单与全部文件，通过项目要求的严格校验。
+2. 优先用项目校验器。缺同类检查时按[适用格式和命令](references/slice-rules.md)运行[只读检查](scripts/check_package.py)，核对映射、契约与单件 PNG。ZIP 须含全部 PNG 和根目录清单。试解压并跑项目严格校验，失败查因复测。
 3. 人工逐件核实透明、无字、阴影及半透明边缘，无裁断、粘连、白边或脏点。确认无字后才记 `review.text_free: true`，误切或带字不批准。在 `quickstart.md` 记录解压用法。需 Atlas 或引擎 JSON 时转 `game-ui-asset-pipeline`。

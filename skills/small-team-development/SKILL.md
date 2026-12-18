@@ -10,4 +10,4 @@ description: 实现功能、修复、重构，含跨模块行为。
 
 [工程约束](references/engineering.md)用 `python3 ../bigfu-working-style/scripts/check_skills.py --root .. --sections 常规`。只选当前风险，不遍历。可合读业务、场景、取舍、异步、批次、审批、迁移、历史、跨系统、模型。规模依赖加 4，增拆移动、改名归属加 5，后端加 7。正文可见才复用首行 `--seen`。
 
-[change_scope.py](scripts/change_scope.py) 首改和交付前查全仓。[留证](references/tools.md)失败核调用目录。
+[change_scope.py](scripts/change_scope.py) 首改和交付前查全仓。[留证](references/tools.md)追加失败按调用目录核路径，查因后只补记录。

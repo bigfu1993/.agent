@@ -23,5 +23,5 @@ description: 编排游戏 UI 多阶段交付与审批，从策划到引擎资源
 
 - `spec.md` 记玩法、平台、比例、语言、故事、范围、首屏、交付物、参考来源及视觉、功能、版权验收。研究记入 `research.md`，不复刻受保护内容。风格变更先改规格与样式契约，关联资源标 `stale`。改结构先更页面契约，不覆盖获批版本。
 - 按页或组件存提示词。无工具标 `pending-generation`，不虚构图片。核对尺寸、比例、版本来源与中文排版，乱码改无字底板。
-- 优先在仓库根核实并运行项目 `python3 scripts/validate_project.py <文档目录>`。交付前可在技能目录用 Python 3.9+ 和 PyYAML 做[只读预检](scripts/check_contracts.py) `python3 -B scripts/check_contracts.py <文档目录>`。仅适用三稿首节为“文档状态”、`contracts/` 下 v1 样式、页面、组件及资源清单齐备的整批复核。查 ID、资源引用、批准和过期记录。JSON 区分错误、待处理和未验，任一非空返回 1。通过不代表授权。
+- 优先在仓库根核实并运行项目 `python3 scripts/validate_project.py <文档目录>`。交付前可在技能目录用 Python 3.9+ 和 PyYAML 做[只读预检](scripts/check_contracts.py) `python3 -B scripts/check_contracts.py <文档目录>`。仅适用三稿首节为“文档状态”、`contracts/` 下 v1 样式、页面、组件及资源清单齐备的整批复核。查 ID、引用、批准和过期。错误、待处理或未验返回 1。通过不代表授权，另查真实切片包与引擎文件。
 - 按范围复核六类 Spec-Kit 产物、三稿、任务和切片包。缺脚本或格式不符时手核文件、ID、状态与引用。只读时仅报证据与缺口。获准修改后修错，警告在 `quickstart.md` 解释或解决，缺口记入 `tasks.md`。项目强制校验未过仍未完成。

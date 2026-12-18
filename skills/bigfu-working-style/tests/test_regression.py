@@ -34,6 +34,36 @@ class BlindScoreTests(unittest.TestCase):
         self.assertEqual(result["a_only"], ["H2.1"])
         self.assertEqual(result["b_only"], ["H1.2"])
 
+    def test_review_reports_shared_misses_and_displaced_errors(self):
+        result = compare_blind(self.rules, self.grades)
+        self.assertNotIn("avoidable", result["b"])
+        self.assertEqual(result["review"]["must_missed"], ["H2.1"])
+        self.grades["H2"]["a"]["checks"] = [0]
+        self.grades["H2"]["b"]["assumptions"] = 1
+        self.grades["H1"]["b"]["checks"] = [1, 1, 0]
+        result = compare_blind(self.rules, self.grades)
+        self.assertEqual(result["a_only"], ["H1.3"])
+        self.assertEqual(result["review"]["must_missed"], ["H2.1"])
+        self.assertEqual(result["review"]["assumptions_added"], ["H2"])
+
+    def test_only_independently_classified_questions_count_as_avoidable(self):
+        for pair in self.grades.values():
+            for item in pair.values():
+                item["avoidable"] = 0
+        self.grades["H1"]["b"].update(questions=4)
+        self.grades["H2"]["b"]["avoidable"] = 1
+        result = compare_blind(self.rules, self.grades)
+        self.assertEqual(result["b"]["questions"], 5)
+        self.assertEqual(result["b"]["avoidable"], 1)
+        self.assertEqual(result["review"]["avoidable_added"], ["H2"])
+        for bad in (True, -1, 2, 0.5, None):
+            self.grades["H2"]["b"]["avoidable"] = bad
+            with self.assertRaises(ValueError):
+                compare_blind(self.rules, self.grades)
+        del self.grades["H2"]["b"]["avoidable"]
+        with self.assertRaises(ValueError):
+            compare_blind(self.rules, self.grades)
+
     def test_incomplete_or_unpaired_answer_is_rejected(self):
         for sample in ({}, {"H1": self.grades["H1"]}, {**self.grades, "H3": {}}):
             with self.assertRaises(ValueError):
@@ -270,6 +300,63 @@ class SessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             budget.session_metrics(['{"type":"session_meta","payload":{"id":"a"}}',
                                     '{"type":"session_meta","payload":{"id":"b"}}'] + log, "last", len)
+
+    def test_scenarios_share_exact_budgeted_content(self):
+        folder = HERE.parent / "small-team-development"
+        self.assertEqual(set(budget.GUIDES.values()), set(budget.TEAM_PATHS))
+        self.assertEqual(len(budget.GUIDES), len(budget.TEAM_PATHS))
+        for name, recipe in budget.GUIDES.items():
+            numbers, *titles = budget.TEAM_PATHS[recipe]
+            pieces = budget.guide_sections(folder, [name])
+            self.assertEqual(pieces, budget.guide_sections(folder, [*numbers, *titles]))
+        actual = budget.guide_sections(folder, ["批次", "迁移", "审批", "4", "5", "7"])
+        self.assertEqual(actual, budget.guide_sections(folder, [
+            "1", "2", "3", "6", "7", "时序与不变量", "授权与批次", "边界与切换", "长流程审批", "4", "5"]))
+
+    def test_scenario_change_reads_only_new_visible_dependencies(self):
+        def read(*args):
+            return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
+                                   "--root", HERE.parent, "--sections", *args],
+                                  capture_output=True, text=True, timeout=10)
+        first = read("批次", "--seen")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        receipt = first.stdout.splitlines()[0].split()
+        delta = read("批次", "审批", *receipt)
+        self.assertEqual(delta.returncode, 0, delta.stderr)
+        self.assertEqual(delta.stdout.split("\n", 1)[1], read("长流程审批").stdout)
+        self.assertEqual(read("审批").stdout.split("\n", 1)[1], first.stdout.split("\n", 1)[1] + "\n" + read("长流程审批").stdout)
+        for args in [("审批", "审批"), ("常规", "未知场景"), ("批次", "1", "1"), ("审批", "../x")]:
+            failed = read(*args)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertFalse(failed.stdout)
+
+    def test_compact_receipt_explicit_and_stale(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            refs = Path(tmp) / "small-team-development/references"
+            refs.mkdir(parents=True)
+            doc = refs / "engineering.md"
+            def read(*args):
+                return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
+                                       "--root", tmp, "--sections", *args],
+                                      capture_output=True, text=True, timeout=10)
+            doc.write_text("".join(f"## {i}. A\nline{i}\n" for i in range(1, 8)))
+            first = read("常规")
+            marker, text = first.stdout.split("\n", 1)
+            self.assertEqual(marker.split()[0], "--seen")
+            self.assertEqual(len(marker.split()), 2)
+            self.assertEqual(text, read("1", "3", "6").stdout)
+            delta = read("业务", *marker.split())
+            self.assertEqual(delta.stdout.split("\n", 1)[1], read("2").stdout)
+            self.assertEqual(len(read("常规", *marker.split()).stdout.splitlines()), 1)
+            self.assertIn("line1", read("业务").stdout)
+            doc.write_text(doc.read_text().replace("line1", "changed"))
+            self.assertEqual(read("业务", *marker.split()).stdout, read("业务").stdout)
+            altered = marker.replace("常规", "业务")
+            self.assertIn("line2", read("业务", *altered.split()).stdout)
+            for bad in ["bad:常规", "0" * 16 + ":../file", marker.split()[1] + ","]:
+                result = read("常规", "--seen", bad)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(result.stdout)
 
     def test_sections_are_selective_or_fail_without_partial_output(self):
         def select(*args):

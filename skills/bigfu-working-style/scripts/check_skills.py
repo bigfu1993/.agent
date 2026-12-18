@@ -215,6 +215,15 @@ def compare_blind(rubric, grades):
     if (not isinstance(rubric, dict) or not rubric or not isinstance(grades, dict)
             or rubric.keys() != grades.keys()):
         raise ValueError("题集为空或与冻结的题号不符")
+    # 旧答卷没有可避免提问的独立标注，不能按零次处理，也不能只标一端。
+    classified = any(isinstance(answer, dict) and "avoidable" in answer
+                     for pair in grades.values() if isinstance(pair, dict)
+                     for answer in pair.values())
+    if classified:
+        counters += ("avoidable",)
+    review = {"must_missed": [], "assumptions_added": []}
+    if classified:
+        review["avoidable_added"] = []
     totals = {side: dict.fromkeys(dimensions + counters, 0) for side in ("a", "b")}
     possible = dict.fromkeys(dimensions, 0)
     only = {"a": [], "b": []}
@@ -236,15 +245,23 @@ def compare_blind(rubric, grades):
                 if type(item[name]) is not int or item[name] < 0:
                     raise ValueError("假设和提问数须为非负整数")
                 totals[side][name] += item[name]
+            if classified and item["avoidable"] > item["questions"]:
+                raise ValueError("可避免提问数不能超过提问总数")
+        # 按题列出损失，不能由其他题的改进抵消。由评审者核对证据及必要澄清。
+        for name in ("assumptions", "avoidable"):
+            if name in counters and pair["b"][name] > pair["a"][name]:
+                review[name + "_added"].append(key)
         for i, dimension in enumerate(labels):
             possible[dimension] += 1
             a, b = (pair[side]["checks"][i] for side in ("a", "b"))
             totals["a"][dimension] += a
             totals["b"][dimension] += b
+            if dimension == "must" and not b:
+                review["must_missed"].append(f"{key}.{i + 1}")
             if a != b:
                 only["a" if a else "b"].append(f"{key}.{i + 1}")
     return dict(cases=len(rubric), possible=possible, **totals,
-                a_only=only["a"], b_only=only["b"])
+                a_only=only["a"], b_only=only["b"], review=review)
 
 
 
@@ -270,9 +287,9 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--summary", action="store_true", help="无告警通过时仅汇总差量数量")
     output.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
-    parser.add_argument("--seen", nargs="*", metavar="HASH", help="选段时显示指纹，省略仍在上下文且指纹相同的段落")
+    parser.add_argument("--seen", nargs="*", metavar="HASH", help="正文仍可见时回传选段首行。实现情境自动附凭据，编号或标题加此选项取指纹")
     source = parser.add_mutually_exclusive_group()
-    source.add_argument("--sections", nargs="+", help="只读小团队工程编号或复杂变更标题，不运行检查")
+    source.add_argument("--sections", nargs="+", help="只读工程编号、完整标题或实现情境，可组合：" + "、".join(token_budget.GUIDES))
     source.add_argument("--session", choices=("last", "current"), help="从标准输入的 Codex JSONL 汇总最近完成轮或当前轮")
     source.add_argument("--completed", type=int, nargs="+", metavar="N", help="比较同一会话中选定的已完成轮，按旧到新给序号，1 为最新")
     source.add_argument("--blind-scores", type=Path, metavar="RUBRIC", help="按冻结分类汇总标准输入中的匿名成对评分")
@@ -300,8 +317,7 @@ def main():
     if args.sections:
         try:
             team = args.root.expanduser() / "small-team-development"
-            pieces = token_budget.guide_sections(team, args.sections)
-            result = token_budget.render_sections(pieces, args.seen)
+            result = token_budget.select_guide(team, args.sections, args.seen)
         except (OSError, ValueError) as exc:
             print(f"选读失败 {exc}", file=sys.stderr)
             return 1

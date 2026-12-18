@@ -104,6 +104,13 @@ TEAM_PATHS = {
     "team-consistency": ("12367", "时序与不变量", "跨系统一致性"),
     "team-evolution": ("12367", "边界与切换", "领域模型演进"),
 }
+# 快捷名只用于实现阶段。正文范围复用计量路径，评审仍按编号和标题取段。
+GUIDES = {
+    "常规": "team-internal", "业务": "team-business", "场景": "team-intent",
+    "取舍": "team-choice", "异步": "team-async", "迁移": "team-migration",
+    "批次": "team-batch", "历史": "team-history", "审批": "team-approval",
+    "跨系统": "team-consistency", "模型": "team-evolution",
+}
 # 分别计量纯评审、开发后独立测试和压缩恢复，普通改动不预加载这些技能。
 REVIEWS = {"review-business": ("business-analysis", "2"),
            "review-architecture": ("architecture-design", "3")}
@@ -127,13 +134,20 @@ def section(text, heading, stop=None):
 
 # 计量与实际选读共用章节定位。先核整批，再输出，避免缺章时返回半份内容。
 def guide_sections(folder, labels):
-    """只按工程编号与复杂变更的完整标题取段，不接受文件名或任意路径。"""
+    """展开实现情境，按首次出现顺序合并共用章节，保留显式重复输入的诊断。"""
     if not labels or len(set(labels)) != len(labels):
         raise ValueError("选段为空或重复")
+    selected = {}
+    for label in labels:
+        if label in GUIDES:
+            numbers, *titles = TEAM_PATHS[GUIDES[label]]
+            selected.update(dict.fromkeys([*numbers, *titles]))
+        else:
+            selected[label] = None
     refs = folder / "references"
     docs = {}
     pieces = []
-    for key in labels:
+    for key in selected:
         numeric = key.isdecimal()
         if numeric not in docs:
             docs[numeric] = required_text(refs / ("engineering.md" if numeric else "decisions.md"))
@@ -164,6 +178,31 @@ def render_sections(pieces, seen=None):
     header = "--seen " + " ".join(keys)
     missing = [text for key, text in zip(keys, blocks) if key not in known]
     return header + ("\n" + "\n\n".join(missing) if missing else "")
+
+
+def select_guide(folder, labels, seen):
+    """快捷选段附一条无状态凭据。未回传、内容变化或顺序变化均不省略原文。"""
+    def fingerprint(parts):
+        return sha256(render_sections(parts).encode()).hexdigest()[:16]
+
+    pieces = guide_sections(folder, labels)
+    grouped = any(key in GUIDES for key in labels)
+    if seen and len(seen) == 1 and ":" in seen[0]:
+        digest, previous = seen[0].split(":", 1)
+        if not re.fullmatch("[0-9a-f]{16}", digest):
+            raise ValueError("选段凭据无效")
+        prior = guide_sections(folder, previous.split(","))
+        known = set(prior) if digest == fingerprint(prior) else set()
+    elif not grouped or seen:
+        return render_sections(pieces, seen)
+    else:
+        known = set()
+    # 凭据只含受支持的选择器，避免输出可被误作命令的任意标题。
+    if not all(re.fullmatch(r"[一-鿿0-9]+", key) for key in labels):
+        return render_sections(pieces)
+    marker = "--seen " + fingerprint(pieces) + ":" + ",".join(labels)
+    body = render_sections([part for part in pieces if part not in known])
+    return marker + ("\n" + body if body else "")
 
 
 def reading_events(name, sources):

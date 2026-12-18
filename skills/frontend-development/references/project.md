@@ -1,0 +1,36 @@
+# 工程结构
+
+- 新建复杂前端应用时默认使用 React + Vite + TypeScript，除非项目已有框架或用户指定其他方案。
+- 新项目默认选用 Tailwind CSS 与 Less。已有项目沿用其样式系统、类型组织、路由和导入约定。以下默认方案适用于新建或已采用对应方案的项目。新增依赖、切换架构或全量迁移超出本次授权时，先说明必要性、体积影响与兼容成本并确认。
+- Tailwind CSS 仅用于宽度、高度、margin、padding、文字大小 utility，例如 `w-*`、`h-*`、`min-h-*`、`max-w-*`、`m-*`、`mx-*`、`p-*`、`px-*`、`text-sm`、`text-[13px]`；能直接绑定 DOM 的新增或重构代码必须优先写到组件 `className`。
+- 颜色、背景、布局关系、定位、display/flex/grid/gap、边框、圆角、阴影、字重、行高、状态样式、动画、伪元素、复杂选择器、第三方覆盖和业务语义样式统一使用 Less 文件维护，不写 Tailwind utility。
+- 不把既有尺寸（含 `min/max-width`、`min/max-height`）、间距和 `font-size` 机械批量改为 Tailwind `@apply`。若 Less 链路已有此写法，按下方检查生成的 CSS 并用运行态截图确认效果。
+- 既有项目迁移尺寸/间距/字号时按组件 owner 逐步推进：先把可直接绑定 DOM 的属性迁到 JSX/TSX `className`，再删除对应 Less 声明；伪元素、复杂选择器、第三方覆盖和暂时没有 DOM 挂点的旧语义类可继续用原生 Less 声明，直到该组件被完整迁移。
+- 新代码不要用 `@apply` 承接 Tailwind utility；若历史代码残留 `@apply`，必须检查 `dist` 或 dev CSS 中无 `@apply` 字面量后再交付。
+- 默认配置全局 alias，至少将 `@` 指向 `src`；全局模块、全局组件和跨模块工具使用 alias 引用，避免深层相对路径。
+- 默认使用路由切换页面；页面入口收敛到 `src/pages`，路由记录、layout 和页面组件保持清晰映射。
+- 默认新增 `src/layouts` 维护页面布局、壳层和公共模块；layout 由 router/route config 选择和套用，思想参考 Vue 嵌套路由的父级 layout + 子页面 outlet。
+- `src/pages` 只负责核心页面内容、业务状态编排和页面级数据消费；pages 禁止直接 import 并包裹 layout 组件，不维护全局导航、页头、侧栏、固定底部等公共布局。
+- Layout 组件只负责区域关系、固定头/侧栏/滚动主体/底部操作区等布局职责，并通过 `children`、命名插槽、route meta 或显式 slot props 承载页面内容；不要把页面业务状态、领域判断或数据变更逻辑下沉到 layout。
+- Layout 根组件只负责固定区域关系和插槽；与某个 layout 强绑定的业务壳层（topbar、sidebar、导航、操作栏、项目切换器等）作为该 layout 模块的业务子组件维护，例如 `src/layouts/<LayoutName>/components/`。
+- 固定 layout 的壳层组件在 `src/layouts/<LayoutName>/index.tsx` 内部直接组合；router/route wrapper 只选择 layout、传页面 children/outlet、页面动作契约和确实可变的插槽，不 import 或传入固定 topbar/sidebar/header slot。若某 layout 的 topbar/sidebar 固定，对外只暴露真正可变的命名插槽，例如 `overlays`。
+- 页面若需要为 layout 提供页面级操作区、浮层或辅助模块，优先暴露稳定数据/动作契约给 router，由 router/route wrapper 传给 layout；pages 不直接 import layout、layout slot、全局导航、页头或侧栏组件。
+- 默认使用 auto-import 插件；Vite 项目优先选用 `unplugin-auto-import` 等生态成熟方案，并把生成的 TypeScript 声明写入 `types/`。
+- TypeScript 为默认语言；手写 `.d.ts`、auto-import 声明、全局类型扩展和环境声明统一放入 `types/`。
+- 新建 TypeScript 项目默认在根目录统一声明类型。新建或已采用该约定的项目，将 type/interface、Props、API 契约、domain 类型、布局/路由契约和全局扩展放在根 `types/`，业务源码只消费类型名。按授权范围迁移，避免因局部修改牵动全项目。
+- 新建 Vite 项目默认自动导入类型。新建或已采用该模式的项目用 `unplugin-auto-import` 扫描 `types/*.ts`，启用 `dirsScanOptions.types`，生成 `types/auto-imports.d.ts`，涵盖 ReactNode、RefObject、SVGProps、FormEvent 等 React 类型。该模式下业务源码不重复写 `import type`。
+- 保持根组件克制：根组件只做 Provider、路由、登录态、全局请求/消息和跨模块组合；业务页面不要塞成单个巨型组件。
+- 按业务模块组织页面；同域页面、局部组件、hooks、model、mock/demo 数据收敛到同一边界。
+- 主页面文件使用小写命名，例如 `src/pages/dashboard.tsx`；组件文件使用大驼峰命名，例如 `UserTable.tsx`。
+- 目录型模块主入口文件统一命名为 `index.ts`/`index.tsx`，不要使用与文件夹同名的主入口文件；目录内具体组件实现仍使用大驼峰命名，目录本身表达模块名。
+- 文件名不要重复携带所在模块、父级目录或业务边界名；目录已经表达上下文，子文件只命名职责和角色，例如 `src/layouts/WorkbenchLayout/components/Sidebar.tsx`，避免 `WorkbenchSidebar.tsx`。
+- 组件分为业务组件和全局组件：业务组件放在引用文件同级 `components/` 下，并使用 `./components/Xxx` 引用；全局组件放在 `src/components/` 下，并使用 `@/components/Xxx` 引用。
+- 抽取组件前先判定长期 owner：页面私有组件归对应 page 的 `components/`，layout 强绑定壳层归对应 layout 的 `components/`，跨业务复用组件归 `src/components/`；router 只放路由、权限、重定向和 route wrapper 装配，不作为视觉业务组件 owner。
+- 判定 owner 不能只看组件当前物理位置：用 `rg`/`Grep` 搜实际 import 方，若全部调用方都落在某个页面/layout 子树内，即使文件当前放在 `src/components/`，也要按真实调用范围收回该页面/layout；反之若要把组件移进某页面私有目录，先确认它现有的调用方是否都在该页面子树内，会不会形成"全局组件反向依赖某页面私有路径"，会的话先跟用户确认处理方案，不擅自移动。
+- 模块内只有实际渲染 UI 的文件进 `components/`。`model.ts`、常量及局部逻辑放模块根目录，类型按项目约定放在模块根目录或统一的 `types/`。
+- 页面私有组件/hook 放模块内；全局 hook、类型、纯工具放项目约定目录或共享包。
+- HTTP 请求模块统一维护在 `src/api/`：Axios/request 实例、拦截器、错误解析、API domain 方法和后端接口适配放在 `src/api`，业务页面通过 `@/api/...` 调用；`src/utils` 不承载请求实例或接口调用封装。
+- Vite 本地代理服务沿用项目既有监听范围。局域网联调默认将 `server.host` 设为 `0.0.0.0`，核对 `127.0.0.1`、`localhost` 和本机局域网地址能访问同一服务。仅限本机的任务使用回环地址。新增或调整 `server.proxy` 时在 `configure` 中记录方法、脱敏路径、响应状态与错误类别，不记录敏感查询值、凭据、Cookie 或请求体。
+- 结构化拆分：根 `types/` 放声明与稳定契约，`data/model` 放种子数据、domain 构造和业务归一化，`src/utils/tools` 放不包含业务语义的纯处理函数（如字符串/数值/日期/容量/CSV/深拷贝/clamp 等），组件只承接视图和局部交互。
+- 局部组件、props/interface、内部工具函数也优先避免重复模块前缀；在模块边界内使用 `Sidebar`、`Topbar`、`WorkspacePane` 等职责名，在跨模块导出或全局组件确需消歧时再保留更完整命名。除非生成产物、发布约束或既有约定要求固定前缀。
+- 依赖分组要干净：运行依赖放 `dependencies`，构建/类型/测试工具放 `devDependencies`；提交 `.gitignore` 覆盖 `node_modules/`、`dist/`、`*.tsbuildinfo` 等产物。

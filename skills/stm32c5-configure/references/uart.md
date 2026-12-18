@@ -108,7 +108,7 @@ cube mx sw-config list-parameters -p "$p" -s "$s" -r USART1
 
 ## 修改后的检查与诊断
 
-只读查询无需此流程。配置变更按[操作基础](operations.md)保存重载；需更新代码时暂存生成、比较并构建。
+只读查询无需此流程。配置变更按[操作基础](operations.md)保存重载；需更新代码时按[暂存导出与合并](../../stm32c5-project/references/regenerate.md)比较差异并核对构建授权。
 
 - 基础参数：检查 GPIO、时钟、方向和协议；用需求对应的数据与对端核对。
 - IT：检查向量、handle、回调及后续接收是否被正确启动。

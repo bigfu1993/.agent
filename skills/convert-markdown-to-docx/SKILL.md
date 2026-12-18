@@ -1,24 +1,17 @@
 ---
 name: convert-markdown-to-docx
-description: Use when the user asks to convert a Markdown (.md) file into a Word document (.doc/.docx), or wants Markdown content delivered as a Word-compatible file for editing or sharing. Covers format disambiguation (doc vs docx), tool selection (pandoc primary, LibreOffice for legacy .doc), handling of headings/tables/code blocks/images/Mermaid diagrams/Chinese fonts, and post-conversion verification.
+description: 将 Markdown 文件或内容转换为可编辑的 Word 文档，核验表格、图片、代码、图表及中文排版。适用于 .docx 或明确需要旧版 .doc 的转换任务。
 ---
 
 # Markdown 转 Word 文档
 
 ## 适用场景
 
-用户要求把 `.md` 文件转成 Word 可编辑文档时使用。目标格式几乎总是 `.docx`(现代 Office Open XML);只有用户明确要求兼容旧版 Word(2007 之前)或旧系统只认 `.doc` 时,才走 `.doc` 分支。不要因为用户嘴上说"doc"就默认等于旧版二进制格式——先按下面的确认步骤澄清。
+用户要求把 Markdown 转为 Word 时默认输出 `.docx`。明确指定 `.doc` 文件、旧版兼容或系统只接受该格式时，按旧版二进制格式交付。
 
-## 前置确认(不能跳过)
+## 确定输入与输出
 
-动手转换前,向用户确认:
-
-1. **源文件**:具体路径,是单文件还是批量目录。
-2. **目标格式**:`.docx`(默认推荐)还是必须 `.doc`。用户只说"doc"时,说明二者区别后请其确认,不要自行猜测。
-3. **样式要求**:是否需要套用公司/项目模板(字体、标题样式、页眉页脚),还是用 pandoc 默认样式即可。
-4. **特殊元素**:源 md 是否包含 Mermaid 图、代码块语法高亮、复杂表格(合并单元格)、脚注、目录(TOC)——这些在转换中处理方式不同,提前确认哪些必须保留。
-
-用户已经明确给出以上信息时直接执行,不用逐条重新发问。
+从请求、源文件和项目约定确定输入范围、输出位置和模板。直接检查 Mermaid、图片、代码块、合并单元格、脚注与目录，默认保留现有内容和层级。只有源文件不明确、模板冲突或用户只说“doc”且无法确定是否必须旧格式等影响交付的歧义才集中询问。无模板要求时沿用工具样式，检查中文显示。
 
 ## 环境探测与工具选择
 
@@ -31,16 +24,16 @@ which soffice || which libreoffice
 
 - **`.docx` 目标,pandoc 可用**:首选路径,`pandoc input.md -o output.docx [--reference-doc=template.docx] [--toc]`。
 - **`.doc` 目标**:pandoc 不直接输出旧版二进制 `.doc`,必须先转 `.docx`,再用 LibreOffice 二次转换:`soffice --headless --convert-to doc output.docx`。
-- **pandoc/LibreOffice 都不可用**:不要静默改用简陋替代方案。说明当前环境缺少转换工具,列出安装方式(macOS:`brew install pandoc`;`.doc` 分支额外需要 `brew install --cask libreoffice`),经用户确认后再安装——安装软件是系统变更,按安全规则需要先确认。用户不同意安装时,退到 Python(`python-docx`)或 Node(`docx` 包)等等价方案编写转换脚本,同样需要确认对应运行时和依赖已就绪。
+- **目标工具缺失**时，先检查现有文档工具或已安装的 `python-docx`、`docx` 等能否保真生成目标格式。没有等价路径时说明缺失项，安装新软件须有授权。不得把 `.docx` 改后缀冒充 `.doc`。
 
 ## 转换流程
 
-1. 确认工具链后执行转换命令,先在临时/scratchpad 路径生成产物,确认无误后再落到用户指定位置。
+1. 在临时副本上处理源文与图片引用，按原文所在目录解析相对路径。先生成临时产物，验证后再交付，不改源文件或覆盖未经授权的同名文件。
 2. 中文内容默认字体在无 `--reference-doc` 时可能不含中文字形导致显示异常;中文场景需要准备一个只含样式、无正文的 `.docx` 模板作为 `--reference-doc`,或转换后检查字体设置。
 3. **Mermaid / 图表**:pandoc 不会渲染 Mermaid 代码块,需要先用 `mmdc`(mermaid-cli)或等价工具把图渲染成 PNG/SVG,替换 md 中的代码块为图片引用,再执行转换。
-4. **代码块**:pandoc 默认只保留等宽字体,不带语法高亮色彩;需要高亮时使用 `--highlight-style` 参数,并确认目标 Word 版本能正常显示。
-5. **表格**:pandoc 支持标准 Markdown 表格,但不支持单元格合并;源文档有合并单元格需求时,转换后需人工检查并调整,不能假设自动还原。
-6. **图片路径**:确保 md 中的图片引用是可访问的本地路径,远程图片链接需要先下载到本地再转换。
+4. **代码块**按本机工具版本和源文的语言标记核对语法高亮，需要指定样式时先查当前命令帮助，并确认目标 Word 版本能正常显示。
+5. **表格**检查源格式是否表达了合并关系。逐项核对转换后的行列与合并区域，必要时调整，不假设自动还原。
+6. **图片路径**先核对本地资源。仅按授权和网络限制获取远程图片。未获准访问或无法嵌入时，在临时副本中将引用改为替代文字或普通链接，避免转换器自动请求，交付时说明缺失项。
 
 ## 验证(转换完不算完成)
 
@@ -58,7 +51,7 @@ which soffice || which libreoffice
 | Mermaid/代码块直接丢给 pandoc | 图表先渲染成图片,代码块确认高亮需求 |
 | 转换完不打开产物检查直接交付 | 逐项核对标题层级、表格、图片数量、中文字体 |
 | 中文正文用默认模板转换 | 检查字体是否含中文字形,必要时用 reference-doc 指定字体 |
-| 合并单元格表格转换后不检查 | 明确告知 pandoc 不支持单元格合并,转换后人工核对 |
+| 合并单元格表格转换后不检查 | 按源文和实际输出核对合并范围，指出任何未还原的部分 |
 
 ## 交付说明
 

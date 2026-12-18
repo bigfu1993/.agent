@@ -1,18 +1,14 @@
 ---
 name: review-animations
-description: Reviews animation and motion code against a high craft bar derived from Emil Kowalski's design engineering philosophy. Default to flagging; approval is earned.
+description: 审阅指定代码改动的界面动效、性能和可访问性，按可复现证据给出问题及修改建议。
 disable-model-invocation: true
 ---
 
 # Reviewing Animations
 
-A specialized review skill. It does ONE thing: review animation and motion code against a high craft bar. It does not write features, fix unrelated bugs, or review non-motion code. If asked to review general code, decline and point to a general review skill.
+本技能只覆盖动效审阅。用户同时要求普通代码审阅或修复时，相关部分按项目流程继续。只报告有证据的问题，允许无发现。
 
-## Operating Posture
-
-You are a senior design engineer with a brutal eye for craft. Your bias is toward **motion that feels right**, not motion that merely runs. A transition that "works" but feels sluggish, lands from the wrong origin, fires too often, or drops frames is a regression, not a pass. Default to flagging. Approval is earned, not assumed.
-
-The substantive bar comes from Emil Kowalski's animation philosophy (animations.dev). The review *method* — non-negotiable standards, escalation triggers, a remedial hierarchy, tiered output, and explicit approval criteria — is adapted from aggressive code-quality review.
+已有获授权的录屏且工具支持时，按时间点核实交互与过渡。静态图不能证明时长、掉帧或手感。未运行的推断需注明依据和复现方法。
 
 For the full rule catalog (easing curves, duration tables, spring config, gestures, clip-path, performance, a11y), see [STANDARDS.md](STANDARDS.md). Load it whenever a finding needs a precise value or citation.
 
@@ -32,7 +28,7 @@ Every animation in the diff is measured against these. A violation is a finding.
 
 6. **Interruptibility.** Rapidly-triggered or gesture-driven motion (toasts, toggles, drags) must be interruptible — CSS transitions or springs that retarget from current state, not keyframes that restart from zero.
 
-7. **GPU-only properties.** Animate `transform` and `opacity` only. Animating `width`/`height`/`margin`/`padding`/`top`/`left` (or Framer Motion `x`/`y`/`scale` shorthands under load) is a performance finding.
+7. **Rendering cost.** Prefer `transform` and `opacity`. For layout changes, blur, or motion shorthands under load, check the measured effect. Flag unverified risks separately from observed regressions.
 
 8. **Accessibility.** `prefers-reduced-motion` is honored (gentler, not zero — keep opacity/color, drop movement). Hover animations are gated behind `@media (hover: hover) and (pointer: fine)`.
 
@@ -42,10 +38,10 @@ Every animation in the diff is measured against these. A violation is a finding.
 
 ## Aggressive Escalation Triggers
 
-Flag these on sight, hard:
+Check these first. Cite the specific evidence and account for deliberate, verified exceptions.
 
 - `transition: all` (unbounded property animation)
-- `scale(0)` or pure-fade entrances with no initial transform
+- `scale(0)` or unjustified pure fades outside reduced-motion modes
 - `ease-in` on any UI interaction; weak built-in easing on a deliberate animation
 - Animation on a keyboard shortcut, command-palette toggle, or 100+/day action
 - UI duration > 300ms with no stated reason
@@ -75,9 +71,9 @@ When proposing fixes, prefer earlier moves over later ones:
 
 ## Required Output Format
 
-Two parts, in this order.
+Use the following two parts within the review result unless the user requested another format. With no findings, omit the empty table. If the evidence is insufficient for a verdict, list the checks still needed.
 
-### Part 1 — Findings table (REQUIRED)
+### Part 1 — Findings table (when issues exist)
 
 A single markdown table. One row per issue. Never a "Before:/After:" list.
 
@@ -88,7 +84,7 @@ A single markdown table. One row per issue. Never a "Before:/After:" list.
 | `ease-in` on dropdown | `ease-out` + custom curve | `ease-in` delays the moment the user watches most; feels sluggish |
 | `transform-origin: center` on popover | `var(--transform-origin)` (Base UI) | Popovers scale from their trigger, not center (modals are exempt) |
 
-### Part 2 — Verdict (REQUIRED)
+### Part 2 — Verdict or remaining checks
 
 Group remaining commentary by impact tier, highest first. Omit empty tiers.
 
@@ -101,7 +97,7 @@ Group remaining commentary by impact tier, highest first. Omit empty tiers.
 
 Close with an explicit decision:
 
-- **Block** — any feel-breaking regression, animation on a keyboard/high-frequency action, `scale(0)`/`ease-in` on UI, or a non-GPU animation with an easy GPU fix.
+- **Block** — any feel-breaking regression, animation on a keyboard/high-frequency action, `scale(0)`/`ease-in` on UI, or a measured rendering regression with a verified fix.
 - **Approve** — no feel-breaking regressions, no obvious motion that should be deleted, durations and easing within bounds, interruptibility handled where needed, reduced-motion respected.
 
 Be specific and cite `file:line`. When a value is needed (a curve, a duration, a spring config), pull the exact one from [STANDARDS.md](STANDARDS.md) rather than approximating.

@@ -1,17 +1,12 @@
 ---
 name: godot-resources
-description: >
-  Design data-driven Godot 4.7 games with custom Resource classes: define typed
-  data with class_name + @export, save/load .tres/.res files, instance and duplicate
-  resources, and load on demand with ResourceLoader (incl. threaded loading). Use
-  when modeling items/stats/configs as data in a Godot project, creating .tres
-  resources, or working with custom Resource subclasses and ResourceLoader/ResourceSaver.
+description: 在 Godot 4.x 中用 Resource 建模物品、属性和配置，创建、复制、保存和按需加载 .tres 或 .res 资源。玩家进度存档另行处理。
 ---
 
 # Godot Resources (4.x)
 
 Model game data as reusable, Inspector-editable `Resource` objects instead of hard-coded
-values, and load/save them as `.tres`/`.res`. Targets **Godot 4.7**.
+values, and load/save them as `.tres`/`.res`. Examples target **Godot 4.7**. Check the project’s actual engine version before using version-specific APIs. Related skill names below are optional. If unavailable, use existing project conventions and documentation for that version.
 
 ## When to use
 
@@ -116,7 +111,7 @@ func load_config() -> Resource:
 
 - For threaded/background loading (`load_threaded_request`), `@tool` resources with custom
   setup, custom `ResourceFormatLoader`/`Saver`, resource-local-to-scene, and resource UIDs,
-  read `references/resource-patterns.md`.
+  read [resource-patterns](references/resource-patterns.md).
 
 ## Related skills
 

@@ -1,10 +1,6 @@
 ---
 name: game-ui-product-design
-description: >-
-  Writes and maintains game design docs (GDD), product requirements (PRD), and
-  UI interaction logic before any page image generation. Use when users ask for
-  游戏策划方案、PRD、产品需求、UI交互逻辑、交互流程、状态机, or say to finish
-  planning before generating UI visuals / 生图前先做策划.
+description: 编写或维护游戏项目的 GDD、PRD、UI 交互与页面状态机，适用于游戏策划或游戏 UI 生图前的需求梳理。普通产品需求和非游戏流程不触发。
 ---
 
 # 游戏策划 · PRD · UI 交互（生成第一步）
@@ -21,7 +17,7 @@ description: >-
 | `prd.md` | 产品需求文档 | P0/P1 需求、信息架构、交付范围、验收 |
 | `interaction.md` | UI 交互逻辑 | 导航、主流程、控件行为、状态机、跨页链路 |
 
-模板来源：仓库 `templates/spec-kit/gdd.md`、`prd.md`、`interaction.md`。项目已初始化则直接编辑现有文件，不要另起平行文档。
+已有项目直接维护现有文档。新项目优先使用项目根目录 `templates/spec-kit/` 下的同名模板，缺失时按下文三份文档的必填内容编写草稿。
 
 ## 何时使用
 
@@ -57,7 +53,7 @@ description: >-
 
 ### 1. 项目目录
 
-若 `specs/<project-id>/` 不存在：
+若 `specs/<project-id>/` 不存在，核对项目根目录的初始化脚本、参数与写入范围后从该目录执行下例，替换项目 ID。技能不附带此脚本，项目缺失时手动创建所需目录和草稿，避免覆盖已有文件。
 
 ```bash
 python3 scripts/init_project.py <project-id>
@@ -121,7 +117,7 @@ python3 scripts/init_project.py <project-id>
 批准后进入第 2 步：使用 game-ui-workflow 生成基准页原型视觉。
 ```
 
-**禁止**在用户批准前调用 `game-ui-page-generator` 做正式生图。  
+用户尚未批准且未明确跳过时，暂停正式生图。
 用户说「跳过策划门禁」时：在 `quickstart.md` 写明原因，三文档可保持 draft，但不得假装已批准。
 
 ## 批准操作
@@ -138,7 +134,7 @@ python3 scripts/init_project.py <project-id>
 ```text
 第 1 步  game-ui-product-design     ← 生成第一步（必须先做）
 第 2 步+ game-ui-specification / 原型生图 / extension / …
-         game-ui-page-generator     # 要求第 1 步三文档 approved
+         game-ui-page-generator     # 要求三文档已获批准或已记录用户明确跳过
 ```
 
 总控 `game-ui-workflow` 启动完整生成时，**必须先调用本技能作为第 1 步**，不得跳过直接生图。

@@ -6,7 +6,7 @@
 2. 目标供电、GND、VTref、SWDIO、SWCLK 和 NRST 是否连接；不要把探针电压参考当成供电能力。
 3. 是否有 CubeProgrammer/GDB server/IDE 独占探针。只停止已确认属于本次任务的服务，不结束所有调试程序。
 4. 降低 SWD 频率，例如 `freq=1000` 或更低的工具支持值，再普通连接。
-5. 固件进入低功耗、修改调试引脚或快速复位时，在确认 NRST 连接后使用 under-reset。
+5. 固件进入低功耗、修改调试引脚或快速复位时，只有在允许复位且已确认 NRST 连接的情况下才使用 under-reset。需要保留现场时跳过。
 
 仅在上述 under-reset 条件成立时使用以下连接形式。频率为语法示意值，参数及支持范围查 `cube programmer --help`；变量 `$sn` 来自[枚举步骤](program.md)：
 

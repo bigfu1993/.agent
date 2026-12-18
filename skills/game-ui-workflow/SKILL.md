@@ -1,11 +1,11 @@
 ---
 name: game-ui-workflow
-description: Orchestrates an end-to-end game UI workflow from game design (GDD), PRD, and UI interaction logic through design specification, screen-system extension, page image generation, component breakdown, sprite-sheet splitting, PNG ZIP packaging, atlas packing, engine JSON handoff, asset registration, and validation. Use when users ask to build, extend, visualize, split, or deliver a coherent multi-screen game UI project rather than one isolated artifact.
+description: 编排多阶段游戏 UI 项目，从策划、原型、页面延展到组件、雪碧图、Atlas 和引擎交付。单个页面或单项素材任务直接选对应专项技能。
 ---
 
 # 游戏 UI 总控工作流
 
-把对话需求转换成可复现的 UI 项目。项目事实必须写入 `specs/<project-id>/`；不要仅保留在对话中。
+把对话需求转换成可复现的 UI 项目。创建或更新项目时，把项目事实维护在 `specs/<project-id>/`。仅咨询、审阅或估算范围时保持只读。
 
 ## 快速路由
 
@@ -21,13 +21,13 @@ description: Orchestrates an end-to-end game UI workflow from game design (GDD),
 - 完整项目或多阶段交付 → 按本工作流依次编排
 
 用户明确要求单阶段时，不强迫执行完整流程；但要读取已有契约。
-生图前若 `gdd.md` / `prd.md` / `interaction.md` 缺失或仍为 draft，必须先执行生成第一步：`game-ui-product-design`。
+页面生图前若策划三文档缺失或仍为 draft，按下方策划门禁处理。
 
 ## 分步操作指引
 
 当用户按完整生成链路工作时，**第一步必须是策划与 PRD**，使用以下检查点：
 
-1. **策划与 PRD（生成第一步）**：调用 `game-ui-product-design`，完成并批准 `gdd.md`、`prd.md`、`interaction.md`；未批准前不得进入后续生图步骤。
+1. **策划与 PRD（生成第一步）**：调用 `game-ui-product-design`，完成 `gdd.md`、`prd.md`、`interaction.md`，由用户批准或明确跳过门禁。
 2. 原型生成视觉：用一个基准页面验证构图和信息层级，保存为未批准版本。
 3. UI 风格切换：保持页面结构不变生成风格候选；用户选定后再批准样式契约和基准页。
 4. UI 延展：先输出屏幕地图并等待范围确认，再按批次逐页生成。
@@ -67,13 +67,13 @@ description: Orchestrates an end-to-end game UI workflow from game design (GDD),
 ## 初始化
 
 1. 生成稳定的 `project-id`，使用小写字母、数字和连字符。
-2. 若项目目录不存在，执行：
+2. 若项目目录不存在，先核对目标项目根目录下是否提供对应初始化脚本、参数和写入范围。存在且可用时从项目根执行以下示例，替换占位符。脚本未随技能分发，缺失时按本次阶段所需手动创建目录和草稿，不覆盖现有内容。
 
    ```bash
    python3 scripts/init_project.py <project-id>
    ```
 
-3. 读取 `spec.md`、`research.md`、`plan.md`、`gdd.md`、`prd.md`、`interaction.md` 和 `contracts/` 中全部文件。
+3. 在 `specs/<project-id>/` 按当前阶段读取已有策划文档、`spec.md`、`research.md`、`plan.md` 和相关契约。缺失的输入按对应阶段的前置条件处理。
 4. 将用户提供的参考图路径记入 `spec.md`，分析结论写入 `research.md`。
 5. 只询问会改变题材、平台、比例或交付范围的阻断问题；其他信息使用明确标注的默认值。
 
@@ -92,7 +92,7 @@ description: Orchestrates an end-to-end game UI workflow from game design (GDD),
 
 三份文档的 `文档状态.status` 均为 `approved` 后，才允许进入原型生图与后续步骤。用户明确跳过时，在 `quickstart.md` 记录跳过原因。
 
-门禁：不得用空模板或仅改标题冒充已批准策划文档；本阶段结束后必须停止等待批准。
+门禁：不得用空模板或仅改标题冒充已批准策划文档；未获用户批准且未明确跳过时，停在本阶段等待批准。
 
 ### 2. Specify
 
@@ -134,7 +134,7 @@ description: Orchestrates an end-to-end game UI workflow from game design (GDD),
 1. 确认生成第一步（策划三文档）已批准（或已记录跳过）。
 2. 读取样式、页面契约与 `interaction.md` 中该页主流程/状态。
 3. 保存页面说明与最终提示词到 `prompts/pages/<screen-id>.md`。
-4. 图片工具可用时实际生成图片，保存到 `assets/pages/<screen-id>.<ext>`。
+4. 图片工具可用时实际生成图片，保存到 `assets/pages/<screen-id>-v<数字>.<ext>`。
 5. 更新 `asset-manifest.yaml`；等待用户或明确验收规则批准。
 
 不要因为工具不可用而虚构图片。此时资源状态使用 `pending-generation`，并保留可直接执行的提示词。
@@ -174,7 +174,7 @@ description: Orchestrates an end-to-end game UI workflow from game design (GDD),
 
 ### 10. Validate
 
-执行：
+确认项目根目录提供该校验脚本并核对参数后执行。若缺失，按完成定义人工核对文件、ID、状态与引用，列出证据和未验证项，不得宣称脚本校验已通过。
 
 ```bash
 python3 scripts/validate_project.py specs/<project-id>
@@ -208,4 +208,4 @@ python3 scripts/validate_project.py specs/<project-id>
 - 使用雪碧图时，单元素 PNG、拆分 manifest 和 ZIP 包可追踪
 - 使用开发交付时，Atlas regions、9-slice 与引擎 JSON 一致
 - `tasks.md` 反映真实状态
-- 校验脚本无错误
+- 校验脚本运行通过，或明确标出缺失的脚本、人工检查结果及待验证项。项目要求脚本通过时，缺失即未完成

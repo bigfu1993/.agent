@@ -95,7 +95,7 @@ SDK 的 kind 为 sdk-runtime，另有 `mode: process|library`，entry 保留供�
 ## 4. Dry-run，再安装
 
 ```bash
-# 在技能包根执行，路径替换为实际目录；只读验证，无网络/进程启动/安装。
+# 在技能包根执行，路径替换为实际目录。预检会执行可信 Desktop 仓库的校验代码，不安装或启动待检组件。
 node scripts/verify-local-solution.mjs \
   --desktop "$DESKTOP_DIR" --solution "$DEV_ROOT/solution.json"
 ```

@@ -1,6 +1,6 @@
 ---
 name: create-game-assets
-description: Plan, generate, source, normalize, and validate cohesive visual game assets. Use for art direction, style bibles, sprites, tilesets, backgrounds, UI art, icons, textures, concept art, or 3D asset briefs.
+description: 规划、生成、整理和验证游戏美术素材，涵盖风格、精灵、场景、纹理与模型需求。完整的游戏界面制作流程另用 game-ui-workflow。
 ---
 
 # Create Game Assets
@@ -34,7 +34,7 @@ one production tool inside a controlled pipeline, never as proof that an asset i
    or dimensions without inspection. Use the bundled scripts for raster QA and contact sheets.
 8. **Import with engine-native settings.** Set filtering, mipmaps, pixels-per-unit/world scale,
    color space, compression, sprite slicing, texture types, materials, and collision deliberately.
-   Read the relevant engine skill before editing engine files.
+   Use the available engine skill or the project’s import conventions before editing engine files.
 9. **Validate in context.** Inspect a contact sheet and the actual game at native resolution.
    Check silhouette, scale, animation stability, seams, legibility, palette, collision fit, memory,
    and compression artifacts. Iterate on the source asset, not only on runtime compensations.
@@ -52,7 +52,7 @@ one production tool inside a controlled pipeline, never as proof that an asset i
 | UI art or icons | Keep text and interaction code-native; prefer SVG/vector for simple geometric symbols |
 | 3D model or material | Use concepts as reference; author/clean in a DCC; validate topology, UVs, scale, pivots, and LODs |
 | No generation/edit tool is available | Build the brief and manifest; source licensed assets or keep explicit greybox placeholders |
-| Audio asset | Route sound implementation and mixing to `audio-design`; still track source/license in the manifest |
+| Audio asset | Use `audio-design` if available for sound and mixing. Keep source/license records either way |
 
 ## Image-generation handoff
 
@@ -95,9 +95,7 @@ python scripts/build_preview_sheet.py output/player/*.png \
 ```
 
 Run script paths relative to this skill directory, or resolve the installed skill path first.
-Both scripts require Python 3.10+ and Pillow 10–13 (Pillow 13 needs Python 3.11+). Install the
-only dependency with `python -m pip install -r scripts/requirements.txt` when it is not already
-available.
+Both scripts require Python 3.10+ and Pillow 10–13 (Pillow 13 needs Python 3.11+). 缺少依赖时，先检查项目已有环境。仅在获准安装后，使用目标环境的解释器和本技能的 `scripts/requirements.txt`。
 
 ## Quality gates
 
@@ -121,15 +119,17 @@ technical checks plus an in-engine or native-scale visual inspection.
 ## References
 
 - For visual-system decisions and maintaining consistency, read
-  `references/art-direction.md`.
+  [art-direction](references/art-direction.md).
 - For sprites, animation strips, tiles, backgrounds, UI art, and engine import settings, read
-  `references/raster-pipeline.md`.
+  [raster-pipeline](references/raster-pipeline.md).
 - For concept-to-mesh, textures, glTF/GLB, LOD, collision, and runtime validation, read
-  `references/three-d-pipeline.md`.
+  [three-d-pipeline](references/three-d-pipeline.md).
 - For licenses, generated-media records, and provenance, read
-  `references/provenance.md`.
+  [provenance](references/provenance.md).
 
 ## Related skills
+
+以下为可选技能。仅使用当前会话可定位的条目，缺失时沿用项目现有工具与引擎文档，并说明未覆盖的验收项。
 
 - `game-ui-ux` for layout, navigation, readability, and accessible interaction.
 - `game-feel`, `shader-programming`, and `audio-design` for presentation after the source art fits.

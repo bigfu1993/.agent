@@ -1,6 +1,6 @@
 ---
 name: game-ui-asset-pipeline
-description: Packs semantically named transparent game UI PNG files into an atlas, preserves component states and reviewed 9-slice metadata, and exports deterministic JSON handoff manifests for Godot, Unity, Cocos, or generic consumers. Use after sprite-sheet splitting when users ask for atlas packing, nine-patch metadata, engine delivery, Unity sprites, Godot regions, Cocos frames, or a Game UI Factory production handoff.
+description: 将已批准并具备语义命名的游戏 UI 素材打包为 Atlas，保留状态与 9-slice 数据，导出 Godot、Unity 或 Cocos 等引擎交接用 JSON。
 ---
 
 # 游戏 UI Atlas 与引擎交付
@@ -32,13 +32,15 @@ slice:
 
 ## Atlas
 
-读取 `contracts/atlas-contract.yaml`，执行：
+以下两个命令是目标项目的脚本示例，技能未附带打包器或导出器。分别确认项目根目录下有对应脚本、参数和输出路径符合契约后，从该目录执行并替换项目 ID。已有输出优先生成新版本，未经授权不覆盖。工具缺失时使用项目已有的等效流程，否则保留待处理状态，列明未生成或未校验的文件。
+
+读取 `contracts/atlas-contract.yaml` 后打包：
 
 ```bash
-python3 scripts/build_sprite_atlas.py specs/<project-id> --force
+python3 scripts/build_sprite_atlas.py specs/<project-id>
 ```
 
-内置打包器：
+对照契约核实打包结果：
 
 - 使用透明 PNG
 - 不旋转素材
@@ -54,7 +56,7 @@ python3 scripts/build_sprite_atlas.py specs/<project-id> --force
 读取 `contracts/export-contract.yaml`，执行：
 
 ```bash
-python3 scripts/export_engine_manifest.py specs/<project-id> --force
+python3 scripts/export_engine_manifest.py specs/<project-id>
 ```
 
 支持：
@@ -64,7 +66,7 @@ python3 scripts/export_engine_manifest.py specs/<project-id> --force
 - Cocos JSON：frame rect、original size、cap insets
 - Generic JSON：Atlas 与 sprite metadata
 
-这些文件是确定性交付清单。原生 `.tres`、`.tscn`、Unity SpriteAtlas 和 Cocos 工程导入器不在内置实现范围内。
+这些文件是确定性交付清单。原生 `.tres`、`.tscn`、Unity SpriteAtlas 和 Cocos 工程导入器不属于本次 JSON 交付。
 
 ## 人工验收
 

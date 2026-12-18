@@ -82,6 +82,6 @@ cube mx ide-project generate -p "$p" -s "$s" --build-target "$target" --destinat
 
 配置工程检查 CPN、软件工程和本次设置已保存。生成 CMake 工程时检查 `CMakeLists.txt`、`CMakePresets.json`、`main.c` 及实际生成目录；外设文件只应对应已选择的资源。
 
-需要交付可构建工程时进入 `$out`，按[构建方法](../../stm32c5-build/references/build.md)验证 ELF 和目标架构。应用实现按实际功能选取[HAL2 API 参考](../../stm32c5-firmware/references/peripheral-code.md)，不加入固定演示应用。
+明确要求交付可构建工程时进入 `$out`，按[构建方法](../../stm32c5-build/references/build.md)验证 ELF 和目标架构。应用实现按实际功能选取[HAL2 API 参考](../../stm32c5-firmware/references/peripheral-code.md)，不加入固定演示应用。
 
 烧录或板端验证仅在任务包含这部分时按[下载指导](../../stm32c5-flash/references/program.md)执行。后续配置更新使用[暂存重新生成](regenerate.md)，不对已有应用目录直接加 `--force`。

@@ -92,6 +92,42 @@ class EnvironmentTests(unittest.TestCase):
         self.check("--require-ioc2", error="缺少 .ioc2")
         self.check("--preset", "gcc", error="gcc")
 
+    def test_hidden_presets_are_not_selectable(self):
+        base = {"name": "default", "hidden": True}
+        debug = {"name": "debug_GCC", "inherits": "default",
+                 "cacheVariables": {"TOOLCHAIN_FILE": "GCC.14.3.1.cmake"}}
+        (self.project / "CMakePresets.json").write_text(json.dumps({
+            "version": 3, "configurePresets": [base, debug], "buildPresets": [base]}))
+        rows = self.check("--preset", "debug_GCC")["presets"]
+        self.assertEqual([row["hidden"] for row in rows], [True, False, True])
+        self.assertIsNone(rows[1]["toolchainFile"])
+        self.assertEqual(rows[1]["toolchainHints"], debug["cacheVariables"])
+        self.check("--preset", "default", error="隐藏")
+
+    def test_visible_name_in_other_kind(self):
+        (self.project / "CMakeUserPresets.json").write_text(json.dumps({
+            "version": 3, "configurePresets": [{"name": "common", "hidden": True}, {"name": "gcc"}],
+            "buildPresets": [{"name": "common", "configurePreset": "gcc"}]}))
+        self.check("--preset", "common")
+
+    def test_typed_cache_hints_do_not_replace_toolchain(self):
+        preset = {"name": "gcc", "toolchainFile": "direct.cmake", "cacheVariables": {
+            "CMAKE_TOOLCHAIN_FILE": {"type": "FILEPATH", "value": "cache.cmake"},
+            "TOOLCHAIN_FILE": None, "OTHER": "not-for-output"}}
+        (self.project / "CMakePresets.json").write_text(json.dumps({"version": 3, "configurePresets": [preset]}))
+        data = self.check("--preset", "gcc")
+        row = data["presets"][0]
+        self.assertEqual(row["toolchainFile"], "direct.cmake")
+        self.assertEqual(row["toolchainHints"], {"CMAKE_TOOLCHAIN_FILE": "cache.cmake"})
+        self.assertNotIn("not-for-output", str(data))
+
+    def test_invalid_preset_fields(self):
+        for fields in ({"hidden": "false"}, {"cacheVariables": []}, {"name": " "}):
+            with self.subTest(fields=fields):
+                (self.project / "CMakePresets.json").write_text(json.dumps({
+                    "version": 3, "configurePresets": [{"name": "base", **fields}]}))
+                self.check(error="CMakePresets.json")
+
     def test_two_tools_neither_executed(self):
         tool1 = self.tool(self.tools / "bin", "cube")
         tool2 = self.tool(self.root / "second", "cube")

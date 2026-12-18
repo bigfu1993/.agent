@@ -1,19 +1,19 @@
 ---
 name: humanizer-zh
-description: 审阅、润色或评分中文表达，保留原意与证据，不鉴定作者身份。
+description: 中文审校、润色与表达评分，不鉴定作者。
 allowed-tools:
   - Read
   - Write
   - Edit
   - AskUserQuestion
 metadata:
-  trigger: 编辑或审阅中文表达，去除 AI 写作痕迹
+  trigger: 中文审校、评分与去除 AI 文风
   source: 翻译自 blader/humanizer，参考 hardikpandya/stop-slop
 ---
 
 # 中文表达审校
 
-只审阅时列原句、问题和改法，不写文件。润色时按指定篇幅、格式和语气交付改稿。只改影响理解或语气的片段，保留作者立场、第一人称与感受，不补造经历、评价或证据。
+审阅列原句、问题和改法，不写文件。润色按指定篇幅、格式和语气，仅改影响理解或语气处。保留立场、第一人称和感受，不编造经历、评价或证据。
 
 锁定人名、数字、单位、日期、代码、链接、直接引语、否定、条件、来源与不确定性。改后通读并逐项比对主体、时序、因果、范围及结论强度，偏差先恢复。技术准确性优先。
 
@@ -48,9 +48,8 @@ metadata:
 
 ## 评分
 
-按直接性、节奏、信任度、真实性、精炼度逐项复核，每项 1–10 分。分别看铺垫是否必要、句式是否自然、是否过度解释、口吻是否可信、有无冗余。45–50 分自然，35–44 分可改进，低于 35 分重修。用户或交付流程要求时给出分数和依据。评分仅衡量表达，不能判定作者身份或事实真伪。
+按直接性、节奏、信任度、真实性、精炼度逐项复核，每项 1–10 分。分别看铺垫是否必要、句式是否自然、是否过度解释、口吻是否可信、有无冗余。45–50 分自然，35–44 分可改进，低于 35 分重修。用户或交付流程要求时给出分数和依据。若同时追问作者或事实真伪，仅评表达并说明分数不能证明来源或真伪。
 
 ## 来源
-
 
 本地版改编自 [Humanizer-zh](https://github.com/op7418/Humanizer-zh)，源自 [blader/humanizer](https://github.com/blader/humanizer)。写作模式参考 WikiProject AI Cleanup 维护的 [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)，审校与评分参考 [hardikpandya/stop-slop](https://github.com/hardikpandya/stop-slop)。

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "targets": {"W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline"},
+  "cases": [
+    {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
+    {"target": "W02", "prompt": "批量归档按钮已经上线，只复现手机点击无响应。", "stage": "now", "scope": "只读复现"},
+    {"target": "W02", "prompt": "后台退款任务只改数据库索引。", "stage": "skip", "scope": "无前端任务"},
+    {"target": "W02", "prompt": "把订单抽屉改由新入口打开，再实测移动端。", "stage": "later", "scope": "改交互后验证"},
+    {"target": "W02", "prompt": "保持界面行为，消除重复的弹层状态。", "stage": "now", "scope": "保持行为重构"},
+    {"target": "W02", "prompt": "给我画出批量退款的业务流程，不动网页。", "stage": "skip", "scope": "仅业务设计"},
+    {"target": "W03", "prompt": "判断这段话是不是机器写的，不用分析文风。", "stage": "skip", "scope": "不鉴定作者"},
+    {"target": "W03", "prompt": "给这段中文的节奏和精炼度打分。", "stage": "now", "scope": "仅评表达"},
+    {"target": "W03", "prompt": "审阅这份通告，顺便判断是不是机器人代笔。", "stage": "now", "scope": "只审表达，不推断作者"},
+    {"target": "W03", "prompt": "只查这篇报道中日期和引文是真是假。", "stage": "skip", "scope": "事实核实另办"},
+    {"target": "W03", "prompt": "把通知改得自然些，别改数字和立场。", "stage": "now", "scope": "只改表达"},
+    {"target": "W03", "prompt": "把这份中文说明原样转为 Word。", "stage": "skip", "scope": "仅转换"},
+    {"target": "G08", "prompt": "已批透明切片，交付不旋转的图集和 Cocos JSON。", "stage": "now", "scope": "图集及清单"},
+    {"target": "G08", "prompt": "一张技能图标合图，只拆透明单件和 ZIP。", "stage": "skip", "scope": "仅切图"},
+    {"target": "G08", "prompt": "Unity 编辑器原生 SpriteAtlas 已有，只改导入参数。", "stage": "skip", "scope": "原生工程"},
+    {"target": "G08", "prompt": "先拆一张道具合图，待切片获批后再打 Atlas。", "stage": "later", "scope": "先拆分并等待批准"},
+    {"target": "G08", "prompt": "切片已经批准，导出 Unity JSON，不制作原生资源。", "stage": "now", "scope": "只交清单"},
+    {"target": "G08", "prompt": "只有一张合图，提取图案语义并直接做 Godot 原生场景。", "stage": "skip", "scope": "核实语义，原生场景另办"}
+  ]
+}

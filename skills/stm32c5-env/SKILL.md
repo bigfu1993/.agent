@@ -15,7 +15,7 @@ license: MIT
    如果当前环境找不到 `cube`，可以在 VS Code 的扩展页面找到 STM32CubeIDE Core，复用它自带的 `cube`。程序通常位于 `~/.vscode/extensions/stmicroelectronics.stm32cube-ide-core-*/resources/binaries/` 下对应的平台和架构目录。
 3. 需要配置 C5 时，按[CubeMX2 启动会话](references/mx-session.md)完成一次真实设备查询。`--help` 成功不足以证明后端可用。
 4. 缺工具时，先找现有安装或按工程版本恢复，再安装缺少的官方组件。使用本次会话的 PATH；不要无缘由修改用户全局环境。
-5. 需要创建工程时转到[工程技能](../stm32c5-project/SKILL.md)，已有工程只缺编译器则转到[构建技能](../stm32c5-build/SKILL.md)。
+5. 需要创建工程时转到[工程技能](../stm32c5-project/SKILL.md)，只查找或修复编译器路径时止于会话内的工具核验。需要构建且已获授权时再转到[构建技能](../stm32c5-build/SKILL.md)。
 
 完成时给出实际工具版本、路径、Pack 状态和成功执行的最小命令。区分“可执行”“配置成功”“构建成功”；不把安装成功表述为开发板已验证。
 

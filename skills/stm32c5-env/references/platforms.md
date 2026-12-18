@@ -11,7 +11,7 @@
 | ST-Link | 官方 USB 驱动 | 官方 udev 规则及用户组，重新登录/插拔 | 官方工具及 USB 访问状态 |
 | 后端环境冲突时 | 移除子进程 `ELECTRON_RUN_AS_NODE` | `env -u ELECTRON_RUN_AS_NODE ...` | 同 Linux |
 
-不要将 Windows 下生成的绝对 Pack 路径直接用于 Linux。换主机时恢复依赖，再重新生成对应构建目录。不要跨平台复用 CMakeCache。
+不要将 Windows 下生成的绝对 Pack 路径直接用于 Linux。换主机时核对依赖，获准构建后再生成对应构建目录。不要跨平台复用 CMakeCache。
 
 如果 `cube`、CubeMX2 或某个编译器版本没有当前 OS/架构的官方包，应使用官方支持的主机环境；不能把 Windows exe 当作本机原生工具。Keil MDK 的构建一般需要 Windows；已有 IAR 工程需核对所用产品的主机支持。WSL 中的 USB 转发和 Windows 本机访问是两条路径，明确选择后再配置。
 

@@ -5,7 +5,7 @@
 ## 格式
 
 ```text
-<scope>-<component>-<variant>-<state>.png
+<scope>-<component>[-<variant>]-<state>.png
 ```
 
 示例：
@@ -24,7 +24,7 @@ shop-sale-badge-default.png
 - `scope`：页面或系统，如 `shop`、`battle`、`inventory`。
 - `component`：组件职责，如 `buy-button`、`product-card`。
 - `variant`：材质、层级或语义变体；没有时可省略。
-- `state`：`default`、`normal`、`hover`、`pressed`、`disabled`、`active` 等。
+- `state` 必填，使用契约中的 `normal`、`hover`、`pressed`、`disabled`、`active` 等状态。没有交互状态的静态元素也写 `default`。方括号只表示可省略的变体，不写入文件名。
 - 同一组件的所有状态必须共享 `component_id`。
 - 雪碧图自动检测序号只用于中间结果；通过 mapping 转成语义名称后才可批准。
 

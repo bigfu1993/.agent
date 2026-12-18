@@ -11,7 +11,7 @@
 
 ## 构建当前 Go Host / Adapter
 
-当前 Make 从 `dexpilot` 仓库根调用，先读 `make help`、`docs/BUILD.md`。只构建选定产品与 Adapter，例如：
+本节仅适用于获准生成相应产物的任务。当前 Make 从 `dexpilot` 仓库根调用，先读 `make help`、`docs/BUILD.md`。只构建选定产品与 Adapter，例如：
 
 ```bash
 # cwd 为 dexpilot 仓库；只编译，不运行服务。
@@ -23,13 +23,13 @@ GOPROXY=https://repository.yimu.info/repository/go-group/ GONOPROXY=none \
 
 普通 build 不装设备 SDK、不生成完整组件 ZIP、不启动服务。`VERSION` 标记 Host 工件版本，不自动修改 Adapter Meta 或设备 SDK 版本。`go-build-local` 会额外写旧 go/bin，非本流程默认操作。
 
-对实际要执行的文件运行 `--help`。当前源码支持 `--adapter-dirs`，不代表磁盘上旧 go/bin 或仓库根二进制也支持；缺 flag 时选择当前构建，不猜参数、不回退到另一种目录布局。
+对实际要执行的文件运行 `--help`。当前源码支持 `--adapter-dirs`，不代表磁盘上旧 go/bin 或仓库根二进制也支持；缺 flag 时先查已有兼容产物，缺失且未授权构建则报告阻塞。不猜参数，也不回退到另一种目录布局。
 
-后端只读边界允许编译生成物，不允许借机改源码、生成已跟踪协议或覆盖 go/config.integration.yaml。已有用户改动保留，构建结果记录源码 dirty 状态。
+只读排查不编译。另获构建授权时也须保留用户改动，记录源码 dirty 状态，不借机改源码、生成已跟踪协议或覆盖 go/config.integration.yaml。
 
 ## Python Adapter 与设备 SDK
 
-戴盟等 Python Adapter 不在 Go 短名清单内。阅读它自己的 README/packaging 与 BUILD：按本机 Python、独立 venv、锁文件、供应商 SDK 输入执行 prepare/env-check/build；prepare 是显式安装依赖步骤，generate 可能修改生成文件，先核对范围，不为启动而全仓重生成。
+戴盟等 Python Adapter 不在 Go 短名清单内。阅读它自己的 README/packaging 与 BUILD：按本机 Python、独立 venv、锁文件、供应商 SDK 输入分别核对 prepare/env-check/build 的授权与副作用；prepare 是显式安装依赖步骤，generate 可能修改生成文件，先核对范围，不为启动而全仓重生成。
 
 基线戴盟 macOS ARM64 仅支持 source sim/H5，真实 SDK/冻结路线为原生 Linux/Windows amd64；不把 Windows 包拿到 Mac 执行。onefile 可以内嵌 Python、SDK 与模型，此时外置 sdk 组件可能不适用，应记录「SDK 已内嵌」并校验真实包，而非人为制造空 sdk/。
 
@@ -67,7 +67,7 @@ TouchSensor 等供应商 SDK 保持完整结构，入口由 runtime.json 声明�
 
 ## 托管 Host：由 Desktop 启动
 
-构建并验证 Host 后，不另开它。检查 Desktop 的 `resources/host-launcher/<node-platform>-<node-arch>/` 入口与 launcher-release.json；需要时从 Desktop 执行 `pnpm build:host-launcher`，遵守该工具链。现有 launcher 不一定等于当前源码版本，不能只检查文件存在。
+验证兼容 Host 后不另开实例。检查 Desktop 的 `resources/host-launcher/<node-platform>-<node-arch>/` 入口与 launcher-release.json；先复用兼容的 launcher，缺失时仅在明确授权构建该产物后从 Desktop 执行 `pnpm build:host-launcher`，否则报告缺口。现有 launcher 不一定等于当前源码版本，不能只检查文件存在。
 
 由 Desktop 启动时设置 `DEXPILOT_BACKEND_EXECUTABLE`；宿主生成 userData/backend/host-runtime.yaml 与 host-compat.yaml，使用自身端口选择和扫描根。它不直接消费你手里的任意 config.integration.yaml；如需要相同参数，先在隔离 userData 中准备经核对的受管源配置，不能编造一个 BACKEND_CONFIG 环境变量。
 

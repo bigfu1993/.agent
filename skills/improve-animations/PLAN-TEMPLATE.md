@@ -1,6 +1,6 @@
 # Plan Template
 
-Every plan written by `improve-animations` follows this structure. The executor may be a less capable model with zero context and zero taste — the plan must contain everything, exactly. No references to "the audit above" or "the easing we discussed."
+模板只规定内容。仅在对话中交付时，不创建目录、计划文件或索引。保存与维护范围遵循[技能入口](SKILL.md)和用户授权。计划应包含执行者所需的上下文，避免引用“上面的审计”或“刚才讨论的缓动”。
 
 ```markdown
 # NNN — <Short imperative title>
@@ -56,7 +56,7 @@ imitate (token names, file placement, prop patterns):
 
 ## Verification
 
-- **Mechanical**: <exact commands — typecheck, lint, build — with expected outcome>.
+- **Mechanical**: <authorized checks and expected outcomes. List builds separately if not authorized>.
 - **Feel check**: run the UI, trigger <interaction>, and confirm:
   - <observable check, e.g. "the dropdown scales from its trigger, not from center">
   - <e.g. "spamming the toggle never restarts the animation from zero">
@@ -70,4 +70,4 @@ imitate (token names, file placement, prop patterns):
 - One plan per finding. If two findings share every file and the same fix pattern (e.g. the same easing token swap across components), they may merge into one plan.
 - Pull every value from [AUDIT.md](AUDIT.md) — never approximate from memory.
 - The feel check is not optional. Motion can be mechanically correct and still feel wrong; give the executor (or the human reviewing the executor's diff) concrete things to watch for in slow motion.
-- After writing plans, create or update `plans/README.md` with: a table of plans (number, title, severity, status), the recommended execution order, and any dependencies between plans.
+- 仅在保存或维护范围包含索引时，更新实际计划目录内的索引。列出编号、标题、严重度、状态、建议执行顺序及依赖。沿用已有索引，需新建时使用同目录的 `README.md`，不覆盖无关文件。

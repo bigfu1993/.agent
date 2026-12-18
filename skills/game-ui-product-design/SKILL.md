@@ -9,7 +9,7 @@ description: 编写或维护游戏项目的 GDD、PRD、UI 交互与页面状态
 
 ## 输出文件
 
-写入 `specs/<project-id>/`：
+新项目的文档目录默认为 `specs/<project-id>/`。已有项目沿用已确认的权威目录，缺件在原处补齐，不向仓库根复制。多份内容冲突时先确认哪份有效，不擅自迁移或覆盖。以下三个文件均相对此目录。
 
 | 文件 | 中文名 | 用途 |
 |---|---|---|
@@ -17,7 +17,7 @@ description: 编写或维护游戏项目的 GDD、PRD、UI 交互与页面状态
 | `prd.md` | 产品需求文档 | P0/P1 需求、信息架构、交付范围、验收 |
 | `interaction.md` | UI 交互逻辑 | 导航、主流程、控件行为、状态机、跨页链路 |
 
-已有项目直接维护现有文档。新项目优先使用项目根目录 `templates/spec-kit/` 下的同名模板，缺失时按下文三份文档的必填内容编写草稿。
+新项目优先使用项目根目录 `templates/spec-kit/` 下的同名模板，缺失时按下文三份文档的必填内容编写草稿。
 
 ## 何时使用
 
@@ -53,7 +53,7 @@ description: 编写或维护游戏项目的 GDD、PRD、UI 交互与页面状态
 
 ### 1. 项目目录
 
-若 `specs/<project-id>/` 不存在，核对项目根目录的初始化脚本、参数与写入范围后从该目录执行下例，替换项目 ID。技能不附带此脚本，项目缺失时手动创建所需目录和草稿，避免覆盖已有文件。
+仅新建项目且目标目录不存在时，核对项目根目录的初始化脚本、参数与写入范围后从该目录执行下例，替换项目 ID。技能不附带此脚本，项目缺失时手动创建所需目录和草稿，避免覆盖已有文件。
 
 ```bash
 python3 scripts/init_project.py <project-id>
@@ -103,7 +103,7 @@ python3 scripts/init_project.py <project-id>
 
 ### 6. 人工门禁（必须停止）
 
-完成后输出：
+完成后将下例 `<文档目录>` 替换为项目实际路径再输出。
 
 ```text
 当前步骤：第 1 步 · 策划与 PRD / 交互逻辑（生成第一步）
@@ -113,7 +113,7 @@ python3 scripts/init_project.py <project-id>
 可选操作：修改文案 / 增删系统 / 批准三文档 / 明确跳过门禁
 进入下一步的条件：三文档 status 均为 approved，或 quickstart.md 记录跳过原因
 可直接复制的下一步调用文本：
-批准 @specs/<project-id>/gdd.md、prd.md、interaction.md。
+批准 @<文档目录>/gdd.md、@<文档目录>/prd.md、@<文档目录>/interaction.md。
 批准后进入第 2 步：使用 game-ui-workflow 生成基准页原型视觉。
 ```
 
@@ -127,21 +127,15 @@ python3 scripts/init_project.py <project-id>
 1. 将三文档 `文档状态.status` 改为 `approved`
 2. 更新 `tasks.md` 对应 `[product]` 项
 3. 更新 `plan.md` 质量门禁勾选
-4. 建议下一步：`game-ui-specification` 或（样式已批准时）`game-ui-extension`
+4. 完整生成的下一步为第 2 步基准页原型。先补齐必要契约，已有获批基准页时按现有进度续接。
 
 ## 与其他技能的关系
 
-```text
-第 1 步  game-ui-product-design     ← 生成第一步（必须先做）
-第 2 步+ game-ui-specification / 原型生图 / extension / …
-         game-ui-page-generator     # 要求三文档已获批准或已记录用户明确跳过
-```
-
-总控 `game-ui-workflow` 启动完整生成时，**必须先调用本技能作为第 1 步**，不得跳过直接生图。
+后续步骤及批准条件见[总控分步指引](../game-ui-workflow/SKILL.md)。
 
 ## 完成定义
 
-- 三文件存在于项目根且无 `{{PROJECT_ID}}` 占位符
+- 三文件存在于已确认的项目文档目录且无 `{{PROJECT_ID}}` 占位符
 - 各含 `status: draft` 或 `approved`
 - 内容可支撑屏幕延展与单页生图（非空模板）
 - 已停在批准门禁，或已按用户指示完成批准/跳过记录

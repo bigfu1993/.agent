@@ -308,14 +308,17 @@ Overlay two images. Clip the top one with `clip-path: inset(0 50% 0 0)`. Adjust 
 
 ### Momentum-based dismissal
 
-Don't require dragging past a threshold. Calculate velocity: `Math.abs(dragDistance) / elapsedTime`. If velocity exceeds ~0.11, dismiss regardless of distance. A quick flick should be enough.
+沿关闭轴取有符号位移（像素）。向下为正时，下滑关闭用 `1`，上滑关闭用 `-1`。只有允许双向关闭才用 `"both"`。短促快滑和长距离慢拖都可关闭。耗时无效时只按距离判断，示例速度阈值为 0.11 px/ms。
 
 ```js
-const timeTaken = new Date().getTime() - dragStartTime.current.getTime();
-const velocity = Math.abs(swipeAmount) / timeTaken;
-
-if (Math.abs(swipeAmount) >= SWIPE_THRESHOLD || velocity > 0.11) {
-  dismiss();
+/** 距离和速度都沿允许的关闭方向计算，反向快滑或长拖均不触发。 */
+function shouldDismiss(deltaPx, elapsedMs, thresholdPx, direction) {
+  if (!Number.isFinite(deltaPx) || !Number.isFinite(thresholdPx) || thresholdPx <= 0) return false;
+  if (direction !== 1 && direction !== -1 && direction !== "both") return false;
+  const distance = direction === "both" ? Math.abs(deltaPx) : direction * deltaPx;
+  if (distance <= 0) return false;
+  return distance >= thresholdPx ||
+    (Number.isFinite(elapsedMs) && elapsedMs > 0 && distance / elapsedMs > 0.11);
 }
 ```
 

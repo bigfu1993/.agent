@@ -10,7 +10,73 @@ import unittest
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "scripts"))
 import token_budget as budget
-from check_skills import check_routes
+from check_skills import check_routes, compare_blind
+
+
+class BlindScoreTests(unittest.TestCase):
+    """只测试盲评分的配对与汇总，语义由独立评审裁定。"""
+
+    def setUp(self):
+        self.rules = {"H1": ["must", "insight", "delivery"], "H2": ["must"]}
+        def answer(bits, errors=0):
+            return {"checks": bits, "assumptions": errors, "questions": 1}
+        self.grades = {"H2": {"a": answer([1]), "b": answer([0])},
+                       "H1": {"a": answer([1, 0, 1], 1), "b": answer([1, 1, 1])}}
+
+    def test_counts_by_dimension_and_regressions_are_not_hidden(self):
+        result = compare_blind(self.rules, self.grades)
+        self.assertEqual(result["cases"], 2)
+        self.assertEqual(result["possible"], {"must": 2, "insight": 1, "delivery": 1})
+        self.assertEqual(result["a"]["must"], 2)
+        self.assertEqual(result["a"]["assumptions"], 1)
+        self.assertEqual(result["b"]["insight"], 1)
+        self.assertEqual(result["b"]["questions"], 2)
+        self.assertEqual(result["a_only"], ["H2.1"])
+        self.assertEqual(result["b_only"], ["H1.2"])
+
+    def test_incomplete_or_unpaired_answer_is_rejected(self):
+        for sample in ({}, {"H1": self.grades["H1"]}, {**self.grades, "H3": {}}):
+            with self.assertRaises(ValueError):
+                compare_blind(self.rules, sample)
+        for wrong in ([], [1, 1], [0, 0, 2], [1, 0, False], [1, 1, 0, 1], "111"):
+            self.grades["H1"]["a"]["checks"] = wrong
+            with self.assertRaises(ValueError):
+                compare_blind(self.rules, self.grades)
+        del self.grades["H1"]["a"]
+        with self.assertRaises(ValueError):
+            compare_blind(self.rules, self.grades)
+
+    def test_invalid_fields_never_become_zeroes(self):
+        for field, value in (("assumptions", -1), ("questions", True), ("detail", "private")):
+            item = self.grades["H1"]["a"]
+            previous = dict(item)
+            item[field] = value
+            with self.assertRaises(ValueError):
+                compare_blind(self.rules, self.grades)
+            self.grades["H1"]["a"] = previous
+        for labels in ([], ["unknown"], [{}]):
+            with self.assertRaises(ValueError):
+                compare_blind({**self.rules, "H2": labels}, self.grades)
+
+    def test_cli_rejects_duplicate_fields_and_does_not_echo_grades(self):
+        with tempfile.TemporaryDirectory() as d:
+            rubric = Path(d) / "rubric.json"
+            rubric.write_text(json.dumps(self.rules))
+            cmd = [sys.executable, "-B", HERE / "scripts/check_skills.py",
+                   "--root", HERE.parent, "--blind-scores", rubric]
+            passed = subprocess.run(cmd, text=True, input=json.dumps(self.grades),
+                                    capture_output=True, timeout=10)
+            self.assertEqual(passed.returncode, 0, passed.stderr)
+            self.assertEqual(json.loads(passed.stdout)["cases"], 2)
+            for bad in ('{"private":1,"private":2}', '{"private":', '[]'):
+                p = subprocess.run(cmd, text=True, input=bad, capture_output=True, timeout=10)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertFalse(p.stdout)
+                self.assertNotIn("private", p.stderr)
+            p = subprocess.run([*cmd, "--tokens"], text=True, input=json.dumps(self.grades),
+                               capture_output=True, timeout=10)
+            self.assertNotEqual(p.returncode, 0)
+
 
 
 class RoutingTests(unittest.TestCase):
@@ -229,7 +295,8 @@ class BudgetTests(unittest.TestCase):
                              ("team-batch", 8), ("team-history", 9), ("team-approval", 9),
                              ("team-consistency", 8), ("team-evolution", 8),
                              ("review-business", 2), ("review-architecture", 2),
-                             ("delivery-test", 5), ("resume-compact", 2)):
+                             ("delivery-test", 5), ("resume-compact", 2), ("team-intent", 7),
+                             ("team-choice", 7), ("competitor-requirements", 2)):
             events = budget.reading_events(name, sources)
             self.assertEqual(len(events), length, name)
             expected = budget.trace_metrics(events, len)

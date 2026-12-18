@@ -1,0 +1,3 @@
+interface:
+  display_name: "竞品分析"
+  short_description: "围绕同一用户任务比较竞品与替代做法，提炼业务场景和待验证需求"

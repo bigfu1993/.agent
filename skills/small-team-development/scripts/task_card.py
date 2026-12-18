@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 
+DECISION_HEADING = "## 决策变更"
 QUEUE_HEADING = "## 交付顺序"
 TASK = re.compile(r"^- \[([ xX])\][ \t]+(\S.*)$")
 SECTION = re.compile(r"^#{1,2}[ \t]+")
@@ -28,6 +29,8 @@ def create_card(path, title, goal, items):
         f"- 目标｜{goal}\n"
         "- 本次边界与权威依据｜\n"
         "- 负责人｜\n\n"
+        f"{DECISION_HEADING}\n\n"
+        "- 已确认与依据｜\n- 替代的旧判断与影响范围｜\n- 待决与复验项｜\n\n"
         f"{QUEUE_HEADING}\n\n"
         f"{queue}"
         "<!-- 按优先顺序写顶层复选项。受阻时以 **阻塞** 开头并记录原因。 -->\n\n"
@@ -65,9 +68,24 @@ def visible_lines(lines):
         raise ValueError("代码围栏或注释未闭合，请核实任务卡")
 
 
-def report_next_item(path):
+def show_decisions(lines):
+    """仅展示原卡的决定和待决，不从队列推断授权。兼容旧卡。"""
+    active = False
+    for line in visible_lines(lines):
+        if SECTION.match(line):
+            if active:
+                break
+            active = line.rstrip() == DECISION_HEADING
+        elif active and line.strip():
+            print(line)
+
+
+def report_next_item(path, decisions=False):
     """只读取任务队列。依赖未满足的事项由执行者先标记为阻塞。"""
-    lines = visible_lines(path.read_text(encoding="utf-8-sig").splitlines())
+    original = path.read_text(encoding="utf-8-sig").splitlines()
+    if decisions:
+        show_decisions(original)
+    lines = visible_lines(original)
     if not any(line.rstrip() == QUEUE_HEADING for line in lines):
         raise ValueError(f"找不到「{QUEUE_HEADING[3:]}」小节")
 
@@ -109,6 +127,7 @@ def main():
     create.add_argument("--item", type=single_line, action="append", default=[], help="一项可独立验收的结果，可重复")
     next_item = subcommands.add_parser("next", help="从任务卡读取下一项")
     next_item.add_argument("file", type=Path, help="任务卡路径")
+    next_item.add_argument("--decisions", action="store_true", help="在下一项前显示卡内已确认、替代和待决事项")
     args = parser.parse_args()
 
     try:
@@ -116,7 +135,7 @@ def main():
             create_card(args.file, args.title, args.goal, args.item)
             print(f"已创建任务卡 {args.file}")
         else:
-            report_next_item(args.file)
+            report_next_item(args.file, args.decisions)
     except FileExistsError:
         print(f"任务卡已存在，请在原文件维护 {args.file}", file=sys.stderr)
         return 1

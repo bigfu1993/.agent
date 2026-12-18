@@ -171,15 +171,26 @@ elif [ ! -f "$response_file" ]; then
     exit 1
 fi
 
+# 标题检测和章节提取共用一套规则。示例代码中的标题和进度不作为汇报证据。
 heading_number_awk='
-function heading_no(line, s) {
-    s = line
-    sub(/^[[:space:]]*#+[[:space:]]*/, "", s)
-    sub(/^[[:space:]]*\*\*/, "", s)
-    sub(/\*\*[[:space:]]*$/, "", s)
-    if (s ~ /^[123][.] /) {
-        return substr(s, 1, 1)
+function heading_no(s) {
+    sub(/^[[:space:]]+/, "", s)
+    sub(/[[:space:]]+$/, "", s)
+    if (fence != "") {
+        if (index(s, fence) == 1 && s ~ /^(```+|~~~+)$/) fence = ""
+        return -1
     }
+    if (match(s, /^(```+|~~~+)/)) {
+        fence = substr(s, 1, RLENGTH)
+        return -1
+    }
+
+    # 兼容 Markdown 标题、成对粗体和旧版纯文本标题。普通编号正文不切段。
+    if (sub(/^#+[[:space:]]+/, "", s)) sub(/[[:space:]]+#+$/, "", s)
+    if (s ~ /^\*\*.*\*\*$/) s = substr(s, 3, length(s) - 4)
+    if (s ~ /^1[.][[:space:]]+执行结果$/) return 1
+    if (s ~ /^2[.][[:space:]]+阶段进度$/) return 2
+    if (s ~ /^3[.][[:space:]]+下一步建议$/) return 3
     return ""
 }
 '
@@ -203,6 +214,11 @@ extract_section() {
     awk -v target="$number" "$heading_number_awk"'
 {
     h = heading_no($0)
+    if (h == -1) {
+        # 推荐命令也可能放在代码块里，仍需检查第三节的推送措辞。
+        if (in_section && target == 3) print
+        next
+    }
     if (h != "") {
         in_section = (h == target)
         next
@@ -250,7 +266,8 @@ else
     check_fail "section 2 missing phase progress percentage"
 fi
 
-if grep -Eiq '(^|[^[:alnum:]_])(push|git push|推送)([^[:alnum:]_]|$)' "$section_three"; then
+# 中文没有空格分词。英文用 ASCII 标识符边界，避免把 pushState 当作推送。
+if LC_ALL=C grep -Eiq '推送|(^|[^[:alnum:]_])push([^[:alnum:]_]|$)' "$section_three"; then
     check_fail "section 3 mentions push/推送; keep push out of next suggestions"
 else
     check_ok "section 3 has no push suggestion"

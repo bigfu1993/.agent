@@ -89,6 +89,67 @@ def make_counter(path):
     return count
 
 
+# 一次读取一个入口或一节。组合预算不含项目源码与工具输出。
+FLOWS = ("team-async", "team-migration", "web-state", "resume-team")
+
+
+def section(text, heading, stop=None):
+    """读取唯一标题到下一个同级或更高级标题，标题消失时拒绝低估。"""
+    parts = re.split(r"(?=^#{1," + str(len(heading.split()[0])) + r"} )", text, flags=re.M)
+    matches = [p for p in parts if p.partition("\n")[0] == heading]
+    if len(matches) != 1 or not matches[0].partition("\n")[2].strip():
+        raise ValueError(f"缺少、重复或空章节 {heading}")
+    if not stop:
+        return matches[0]
+    split = re.split(r"(?=^" + re.escape(stop) + r"$)", matches[0], flags=re.M)
+    if len(split) != 2 or not split[0].partition("\n")[2].strip():
+        raise ValueError(f"缺少或重复分界标题 {stop}，或标题前无正文")
+    return split[0]
+
+
+def reading_events(name, sources):
+    """固定场景只定义一次。实测输入另由调用者提供，按所需阶段独立比对。"""
+    if name not in ("team-internal", "team-business", *FLOWS):
+        raise ValueError("未知规则组合")
+    staged = []
+
+    def add(skill, filename="SKILL.md", text=None):
+        if skill not in sources:
+            raise ValueError(f"缺少组合技能 {skill}")
+        value = required_text(sources[skill] / filename) if text is None else text
+        staged.append({"kind": "entry" if filename == "SKILL.md" else "reference", "text": value})
+
+    team = "small-team-development"
+    if name == "resume-team":
+        add("bigfu-working-style")
+    add(team)
+    guide = "references/engineering.md"
+    doc = required_text(sources[team] / guide)
+    numbers = "136" if name in ("team-internal", "resume-team") else "1236"
+    if name == "team-migration":
+        numbers += "7"
+    for num in numbers:
+        labels = re.findall(r"^## " + num + r"\. .+$", doc, re.M)
+        if len(labels) != 1:
+            raise ValueError(f"工程约束第 {num} 节缺失或重复")
+        add(team, guide, section(doc, labels[0]))
+    if name in ("team-async", "team-migration", "web-state"):
+        extra = "references/decisions.md"
+        decisions = required_text(sources[team] / extra)
+        add(team, extra, section(decisions, "## 时序与不变量"))
+        if name == "team-migration":
+            add(team, extra, section(decisions, "## 边界与切换"))
+    if name == "web-state":
+        dev, verify = "frontend-development", "frontend-validation-optimization"
+        add(dev)
+        state = required_text(sources[dev] / "references/state.md")
+        add(dev, "references/state.md", section(state, "# React 与状态", "### Props 命名一致性"))
+        add(verify)
+        visual = required_text(sources[verify] / "references/visual.md")
+        add(verify, "references/visual.md", section(visual, "## 页面与控件", "### 检查布局跳动"))
+    return staged
+
+
 def fixed_metrics(root, sources, descriptions, count):
     """逐个入口和固定选读范围计数，单列宿主指令，避免重复相加。"""
     metrics = {host: count(required_text(root.parent / host))
@@ -115,6 +176,9 @@ def fixed_metrics(root, sources, descriptions, count):
                         "move": "1356", "full": "1234567"}.items():
         metrics["team/" + task] = entries["small-team-development"] + sum(costs[k] for k in scope)
     metrics["team/tools"] = metrics["team/internal"] + count(required_text(refs / "tools.md"))
+    if {"frontend-development", "frontend-validation-optimization", "bigfu-working-style"} <= sources.keys():
+        for name in FLOWS:
+            metrics["flow/" + name] = sum(count(e["text"]) for e in reading_events(name, sources))
     return metrics
 
 
@@ -168,16 +232,13 @@ def check_trace(name, events, expected, sources):
         raise ValueError("场景预算合计不一致")
     if len(events) != expected["events"]:
         raise ValueError("事件数与样本不符")
-    if name in {"team-internal", "team-business"}:
-        team = sources.get("small-team-development")
-        if not team:
-            raise ValueError("未找到小团队入口")
-        sections = re.split(r"(?=^## \d+\. )", required_text(team / "references/engineering.md"), flags=re.M)
-        scope = [1, 3, 6] if name == "team-internal" else [1, 2, 3, 6]
-        required = [("entry", required_text(team / "SKILL.md").strip())]
-        required += [("reference", sections[i].strip()) for i in scope]
-        if sorted(required) != sorted((e["kind"], e["text"].strip()) for e in events):
+    if name in ("team-internal", "team-business", *FLOWS):
+        required = [(e["kind"], e["text"].strip()) for e in reading_events(name, sources)]
+        observed = [(e["kind"], e["text"].strip()) for e in events]
+        if sorted(required) != sorted(observed):
             raise ValueError("实测条目与入口或选读章节不符")
+        if name in FLOWS and required != observed:
+            raise ValueError("技能读取顺序与场景不符")
     if name in {"asset-alpha", "c5-debug"}:
         result = json.loads(events[0]["text"], object_pairs_hook=unique_fields)
         if len(events) != 1 or events[0]["kind"] != "output" or not isinstance(result, dict):

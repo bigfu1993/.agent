@@ -67,6 +67,55 @@ class RoutingTests(unittest.TestCase):
 class BudgetTests(unittest.TestCase):
     """直接测试判定逻辑，只有端到端分词测试需要本地公开词表。"""
 
+    def test_combined_inputs(self):
+        sources = {folder.name: folder for folder in HERE.parent.iterdir() if folder.is_dir()}
+        for name, length in (("team-async", 6), ("team-migration", 8), ("web-state", 10), ("resume-team", 5)):
+            events = budget.reading_events(name, sources)
+            self.assertEqual(len(events), length, name)
+            expected = budget.trace_metrics(events, len)
+            self.assertEqual(expected["repeated"], 0)
+            budget.check_trace(name, events, expected, sources)
+            for changed in (events[:-1] + [events[0]], events[:-1], events + [events[0]]):
+                with self.assertRaises(ValueError):
+                    budget.check_trace(name, changed, expected, sources)
+
+    def test_summary_keeps_failures(self):
+        from check_skills import summarize
+        for where in ("errors", "warnings"):
+            value = {"warnings": [], "errors": [], "tokens": {"delta": {"x": [50, 80]}, "metrics": 1}}
+            value[where].append("x 需复查")
+            before = json.dumps(value)
+            summarize(value)
+            self.assertEqual(before, json.dumps(value))
+
+    def test_summary_hides_only_clean_deltas(self):
+        from check_skills import summarize
+        value = {"errors": [], "warnings": [], "tokens": {"delta": {"x": [100, 99]}, "metrics": 1,
+                 "trace": {"events": 3, "repeated": 6}, "trace_delta": {"x": [12, 13]}}}
+        summarize(value)
+        self.assertEqual(value["tokens"], {"changed": 1, "metrics": 1, "trace": {"events": 3, "repeated": 6},
+                                          "trace_changed": 1})
+
+    def test_wrong_phase_order(self):
+        sources = {folder.name: folder for folder in HERE.parent.iterdir() if folder.is_dir()}
+        items = budget.reading_events("web-state", sources)
+        counts = budget.trace_metrics(items, len)
+        items[6], items[8] = items[8], items[6]
+        with self.assertRaisesRegex(ValueError, "顺序"):
+            budget.check_trace("web-state", items, counts, sources)
+
+    def test_heading_selection_requires_unique_nonempty_body(self):
+        for text in ("## 甲\n\n", "## 甲\n片段\n## 甲\n重复", "## 乙\n内容"):
+            with self.assertRaises(ValueError):
+                budget.section(text, "## 甲")
+        self.assertEqual(budget.section("## 甲\n内容\n### 子节\n内容\n## 乙\n内容", "## 甲"),
+                         "## 甲\n内容\n### 子节\n内容\n")
+
+    def test_missing_or_empty_selected_prefix(self):
+        for text in ("## 甲\n正文", "## 甲\n### 乙\n正文", "## 甲\n正文\n### 乙\n### 乙\n"):
+            with self.assertRaisesRegex(ValueError, "分界标题"):
+                budget.section(text, "## 甲", "### 乙")
+
     def test_thresholds(self):
         for value, warnings, errors in [(95, 0, 0), (105, 0, 0), (106, 1, 0), (110, 1, 0), (111, 0, 1)]:
             report = {"warnings": [], "errors": []}

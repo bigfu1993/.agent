@@ -230,7 +230,9 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--summary", action="store_true", help="无告警通过时仅汇总差量数量")
     output.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
-    parser.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--session", choices=("last", "current"), help="从标准输入的 Codex JSONL 汇总最近完成轮或当前轮")
+    source.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
     args = parser.parse_args()
     report = dict(skills=0, aliases=0, links=0, cases=0, errors=[])
     if yaml is None:
@@ -244,8 +246,10 @@ def main():
                 report["routes"] = check_routes(route_file, ids)
         except (OSError, ValueError, RuntimeError) as exc:
             report["errors"].append(f"用例检查失败 {exc}")
-        if args.tokens or args.budget or args.vocab or args.details or args.trace is not None:
+        if args.tokens or args.budget or args.vocab or args.details or args.trace is not None or args.session:
             try:
+                if args.session and sys.stdin.isatty():
+                    raise ValueError("请通过标准输入提供单个会话的 JSONL")
                 if args.trace == "":
                     raise ValueError("场景名不能为空")
                 args.budget = args.budget or token_budget.BUDGET

@@ -5,11 +5,11 @@ description: 制定游戏 UI 跨页视觉规范，涵盖字体、色彩、组件
 
 # 游戏 UI 规范
 
-读 `spec.md`、`research.md` 与现有 `contracts/style-contract.yaml`。以高频操作和信息优先级确定规则，从参考图提取特征，不复刻角色、商标或整页。没有项目时按同样字段在对话中给草案。
+读 `spec.md`、`research.md` 和现有 `contracts/style-contract.yaml`。按操作频率和信息优先级设计，提取参考特征，不复刻角色、商标或整页。无项目先在对话给草案，建议后续建项目。
 
 ## 样式契约
 
-只在 `style-contract.yaml` 按[设计 Token 规范](references/design-tokens.md)维护全局值与语义别名。每个组件状态只定义一次，页面及组件提示词直接引用契约。
+全局值与语义别名只在 `style-contract.yaml` 按[设计 Token 规范](references/design-tokens.md)维护。组件状态唯一定义，提示词引用契约。
 
 - 平台、方向、比例、参考尺寸、四边安全区、密度、顶中底及悬浮布局。覆盖刘海、宽屏、旋转和长文本。
 - 主题、情绪、复杂度、材质、主光方向、阴影、高光、图标视角。主辅、强调、背景、警告、奖励、禁用色写明色值或范围，约束对比度、饱和度与稀有度。

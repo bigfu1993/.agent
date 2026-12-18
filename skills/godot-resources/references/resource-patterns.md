@@ -11,13 +11,17 @@ Depth companion to `godot-resources`.
 
 ## Threaded (background) loading
 
-Avoid frame hitches when loading large scenes/assets:
+按 [ResourceLoader](https://docs.godotengine.org/en/stable/classes/class_resourceloader.html) 的返回值决定是否开始逐帧轮询。以下独立节点示例由项目实现进度显示、关闭提示和场景交接。
 
 ```gdscript
 const PATH := "res://levels/big_level.tscn"
 
-func begin_load() -> void:
-    ResourceLoader.load_threaded_request(PATH)
+func _ready() -> void:
+    var err := ResourceLoader.load_threaded_request(PATH)
+    set_process(err == OK)
+    if err != OK:
+        hide_progress()
+        push_error("Load request failed: %s" % error_string(err))
 
 func _process(_delta: float) -> void:
     var progress := []
@@ -25,11 +29,16 @@ func _process(_delta: float) -> void:
         ResourceLoader.THREAD_LOAD_IN_PROGRESS:
             update_bar(progress[0])           # 0.0–1.0
         ResourceLoader.THREAD_LOAD_LOADED:
-            set_process(false)                # after load_threaded_get the status
-            var res := ResourceLoader.load_threaded_get(PATH)  # turns INVALID_RESOURCE
-            _on_loaded(res)
+            set_process(false)
+            hide_progress()
+            var scene := ResourceLoader.load_threaded_get(PATH) as PackedScene
+            if scene != null:
+                _on_loaded(scene)
+            else:
+                push_error("Expected a PackedScene")
         ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
             set_process(false)
+            hide_progress()
             push_error("Load failed")
 ```
 

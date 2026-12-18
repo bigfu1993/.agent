@@ -1,77 +1,25 @@
 ---
 name: pick-ui-library
-description: 仅在用户点名时，结合已用依赖和项目约束为具体 Web 交互推荐 UI 库。选型请求不包含安装授权。
+description: 仅点名时按项目约束推荐 Web 交互库，选型不含安装。
 disable-model-invocation: true
 ---
 
-# Picking The Right Library
+# Web 交互选库
 
-A lookup skill. When invoked with a task ("I need toasts", "what should I use for drag and drop?"), match the task to the curated list below and recommend the library. These are deliberate, taste-driven picks — don't substitute alternatives outside this list unless the user asks for one or the task genuinely isn't covered.
+仅在用户点名时调用。指定库的问题优先围绕该库回答。仅推荐时不安装、不接线、不更换依赖。
 
-## How to use this
+1. 核对需求、框架、`package.json`、兼容性与成本，优先复用已安装且合适的依赖。已有同类方案时说明差异，不擅自替换。
+2. 需要选型时从下表选一个（同一行多项按顺序对应），简述理由。用户要求替代或表中无适用项时可给表外建议，注明范围，按当前资料核实。安装或接入只按明确授权执行。
 
-1. **先确认所需能力与已指定的技术栈。** 用户已指定库时先回答该库的问题。仅在用户需要选型或替代方案时使用下表，并检查现有框架、兼容性与依赖成本。
-2. **Check what's already installed.** Look at `package.json` first. Prefer compatible installed libraries within the requested constraints. If it uses a competitor (e.g. react-window instead of Virtuoso), flag the recommendation but don't churn the dependency without being asked.
-3. **Recommend one library**, state what it's for in one sentence, and install/wire it up if that's part of the request. Don't present a menu of options when the list has a clear answer.
-4. If the task isn't covered by the list, say so explicitly and recommend from your own knowledge — but be clear you've left the curated list.
-
-## The list
-
-### UI components & primitives
-
-| Task | Library |
+| 需求 | 候选 |
 | --- | --- |
-| Unstyled, accessible UI components (dialogs, popovers, menus, selects…) | [base-ui](https://base-ui.com) |
-| Command menus (⌘K palettes) | [cmdk](https://cmdk.paco.me) |
-| Toasts / notifications | [Sonner](https://sonner.emilkowal.ski) |
-| One-time password / verification code inputs | [input-otp](https://input-otp.rodz.dev) |
-| Customizable GUIs / control panels | [Leva](https://github.com/pmndrs/leva) — [dialkit](https://joshpuckett.me/dialkit) is an alternative |
-
-### Motion & visuals
-
-| Task | Library |
-| --- | --- |
-| General-purpose animation (springs, layout animations, enter/exit) | [motion](https://motion.dev) (Framer Motion) |
-| Animating numbers (counters, prices, stats) | [NumberFlow](https://number-flow.barvian.me) |
-| Animated text components | [torph](https://torph.lochie.me/) |
-| 3D globes | [Cobe](https://cobe.vercel.app) |
-| Dynamic OG images (HTML/CSS → SVG/PNG) | [Satori](https://github.com/vercel/satori) |
-| Syntax highlighting | [shiki](https://shiki.style) |
-
-Reach for motion when you need springs, layout animations, exit animations, or gesture-driven values. A simple hover or fade doesn't need it — plain CSS transitions are the right tool there.
-
-### Charts
-
-| Task | Library |
-| --- | --- |
-| Real-time / streaming charts | [Liveline](https://github.com/benjitaylor/liveline) |
-| General charts (static or interactive dashboards) | [recharts](https://recharts.org) |
-
-The split: if data points arrive live and the chart scrolls with time, use Liveline. Everything else is recharts.
-
-### Interaction & performance
-
-| Task | Library |
-| --- | --- |
-| Drag and drop | [dnd kit](https://dndkit.com) |
-| Virtualization (long lists, large tables) | [Virtuoso](https://virtuoso.dev) |
-
-### State & styling
-
-| Task | Library |
-| --- | --- |
-| State management | [zustand](https://zustand.docs.pmnd.rs) |
-| Constructing `className` strings conditionally | [clsx](https://github.com/lukeed/clsx) |
-| Type-safe, variant-driven styling for Tailwind | [cva](https://cva.style) |
-| Theme switching / dark mode (no flash on load) | [next-themes](https://github.com/pacocoursey/next-themes) |
-
-The styling split: clsx for ad-hoc conditional classes; cva when a component has real variants (size, intent, state) that deserve a typed API. They compose — cva uses clsx-style inputs internally.
-
-## Common mismatches to catch
-
-- **Toasts built by hand or with a modal library** → Sonner exists for exactly this.
-- **A `<div>`-based dropdown/dialog with manual focus handling** → base-ui, which handles accessibility, focus trapping, and dismissal.
-- **Animating a number by re-rendering text** → NumberFlow handles digit transitions properly.
-- **Rendering a 1,000+ row list directly** → Virtuoso before reaching for pagination hacks.
-- **A `useState`-per-component web of props for shared state** → zustand.
-- **Template-literal className ternaries three conditions deep** → clsx (or cva if it's variant-shaped).
+| 无样式且有无障碍支持的弹窗、菜单、焦点管理 | [base-ui](https://base-ui.com) |
+| 命令面板、通知、验证码输入 | [cmdk](https://cmdk.paco.me)、[Sonner](https://sonner.emilkowal.ski)、[input-otp](https://input-otp.rodz.dev) |
+| 调参面板 | [Leva](https://github.com/pmndrs/leva)，备选 [dialkit](https://joshpuckett.me/dialkit) |
+| 弹簧、布局、进退场或手势 | [motion](https://motion.dev)（Framer Motion）。简单悬停或淡化用 CSS |
+| 数字、文字动画 | [NumberFlow](https://number-flow.barvian.me)、[torph](https://torph.lochie.me/) |
+| 3D 地球、动态 OG 图、语法高亮 | [Cobe](https://cobe.vercel.app)、[Satori](https://github.com/vercel/satori)、[shiki](https://shiki.style) |
+| 实时滚动图表、常规仪表盘图表 | [Liveline](https://github.com/benjitaylor/liveline)、[recharts](https://recharts.org) |
+| 拖放、长列表或大表格虚拟化 | [dnd kit](https://dndkit.com)、[Virtuoso](https://virtuoso.dev) |
+| 共享状态、明暗主题切换 | [zustand](https://zustand.docs.pmnd.rs)、[next-themes](https://github.com/pacocoursey/next-themes) |
+| 条件类名、类型化样式变体 | [clsx](https://github.com/lukeed/clsx)、[cva](https://cva.style)，两者可组合 |

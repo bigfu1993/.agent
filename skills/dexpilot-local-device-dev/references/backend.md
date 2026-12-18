@@ -11,7 +11,7 @@
 
 ## 构建当前 Go Host / Adapter
 
-本节仅适用于获准生成相应产物的任务。当前 Make 从 `dexpilot` 仓库根调用，先读 `make help`、`docs/BUILD.md`。只构建选定产品与 Adapter，例如：
+仅构建获准的目标。在 `dexpilot` 仓库根核对 `make help`、`docs/BUILD.md` 与实际 Make 规则。下例同时构建 Host 和 F60 Adapter。只要求 Host 时先确认能单独选择 Host，不能拆分则报告限制，不照抄命令。
 
 ```bash
 # cwd 为 dexpilot 仓库；只编译，不运行服务。

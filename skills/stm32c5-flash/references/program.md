@@ -23,7 +23,7 @@ cube programmer -c port=SWD "sn=$sn" freq=4000
 
 `$firmware` 指向本次选定并核实来源、目标型号和地址的固件。用户指定现有产物时按原件核验，不另行重建或替换。确需生成新产物且授权允许时才按[构建入口](../../stm32c5-build/SKILL.md)执行。Bash 可用 `read -r sn`、`firmware="$(pwd)/build/.../实际文件.elf"`，必须检查存在后执行。4000 是 SWD kHz 的一种写法，按板卡和当前稳定连接值选择；连接会影响运行状态，确认本次对象。只枚举探针时无需选择文件或连接目标。
 
-检查连接输出中的器件 ID、容量、电压和探针序列号。目标与预期不一致时停止下载，先核实连线和固件型号。
+核对器件 ID、容量、电压和探针序列号。对照分区表、[目标芯片手册](https://www.st.com/resource/en/reference_manual/rm0522-stm32c5xxx-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=126)和工具擦除模式，确认每段及涉及的完整擦除页均在授权区间内。BIN 写入区间为 `[基址, 基址 + 文件字节数)`。文件空、目标不符、范围不明或影响相邻分区时停止，不改用全擦。
 
 ## 下载带地址的 ELF 或 HEX
 

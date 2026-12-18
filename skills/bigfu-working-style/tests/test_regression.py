@@ -64,13 +64,107 @@ class RoutingTests(unittest.TestCase):
                 self.check()
 
 
+class SessionTests(unittest.TestCase):
+    """逐次计量与按轮比较只使用合成计数，不依赖词表或真实会话。"""
+
+    @staticmethod
+    def event(kind, **kwargs):
+        return json.dumps(dict(type="event_msg", payload=dict(type=kind, **kwargs)))
+
+    @staticmethod
+    def usage(n):
+        return dict(input_tokens=n * 10, cached_input_tokens=n * 9, output_tokens=n)
+
+    def record(self, turn, rid, n, total):
+        return json.dumps(dict(type="token_usage_record", payload=dict(
+            turn_id=turn, response_id=rid, usage=self.usage(n),
+            turn_token_usage=self.usage(total))))
+
+    def sample(self, key, n):
+        return [self.event("task_started", turn_id=key), self.record(key, "x", n, n),
+                self.event("task_complete", turn_id=key)]
+
+    def test_compaction_and_unchanged_snapshot(self):
+        tick = self.event("token_count", info={"total_token_usage": self.usage(8)})
+        log = [tick, self.event("task_started", turn_id="a"), self.record("a", "x", 3, 3),
+               '{"type":"compacted"}', tick, self.record("a", "y", 1, 4),
+               self.event("task_complete", turn_id="a")]
+        result = budget.session_metrics(log, "last", len)
+        self.assertEqual((result["input"], result["uncached"], result["output"],
+                          result["requests"], result["compactions"]), (40, 4, 4, 2, 1))
+        with self.assertRaises(ValueError):
+            budget.session_metrics([log[i] for i in (0, 1, 3, 4, 6)], "last", len)
+
+    def test_selected_completed_only(self):
+        log = self.sample("a", 10) + self.sample("b", 99)
+        log += self.sample("aborted", 77)[:-1] + [self.event("turn_aborted")]
+        log += self.sample("c", 6) + self.sample("live", 100)[:-1]
+        result = budget.compare_completed(log, [3, 1], len, summary=True)
+        self.assertEqual([row["input"] for row in result["turns"]], [100, 60])
+        self.assertEqual(result["delta"]["uncached"], -4)
+        self.assertEqual(result["delta"]["total"], -44)
+        self.assertNotIn("largest", result["turns"][0])
+        self.assertEqual(budget.session_metrics(log, "last", len)["input"], 60)
+        self.assertEqual(budget.session_metrics(log, "current", len)["input"], 1000)
+
+    def test_invalid_selection(self):
+        for offsets in ([], [1], [1, 2], [2, 2], [2, 0], [3, 1]):
+            with self.subTest(offsets=offsets), self.assertRaises(ValueError):
+                budget.compare_completed(self.sample("a", 2) + self.sample("b", 3), offsets, len)
+
+    def test_no_duplicate_missing_or_cross_turn_records(self):
+        a = self.sample("private", 10)
+        for record in (self.record("private", "x", 3, 13), self.record("private", "y", 3, 14),
+                       self.record("other", "y", 3, 13), self.record("private", "", 3, 13)):
+            with self.assertRaises(ValueError) as err:
+                budget.session_metrics(a[:2] + [record, a[-1]], "last", len)
+            self.assertNotIn("private", str(err.exception))
+
+    def test_missing_last_record_or_inconsistent_totals(self):
+        sample = self.sample("a", 5)
+        def tick(n):
+            return self.event("token_count", info={"total_token_usage": self.usage(n)})
+
+        with self.assertRaisesRegex(ValueError, "末次"):
+            budget.session_metrics([tick(2), *sample[:2], tick(10), sample[-1]], "last", len)
+        with self.assertRaises(ValueError):
+            budget.usage_totals(dict(self.usage(2), total_tokens=23))
+        self.assertEqual(budget.usage_totals(dict(self.usage(2), total_tokens=22)), (20, 18, 2))
+
+    def test_legacy_and_per_request_sources_are_not_mixed(self):
+        def tick(n):
+            return self.event("token_count", info={"total_token_usage": self.usage(n)})
+        log = [tick(3), self.event("task_started", turn_id="a"), tick(5),
+               self.event("task_complete", turn_id="a")] + self.sample("b", 1)
+        with self.assertRaises(ValueError):
+            budget.compare_completed(log, [2, 1], len)
+        with self.assertRaises(ValueError):
+            budget.session_metrics(['{"type":"session_meta","payload":{"id":"a"}}',
+                                    '{"type":"session_meta","payload":{"id":"b"}}'] + log, "last", len)
+
+    def test_sections_are_selective_or_fail_without_partial_output(self):
+        def select(*args):
+            return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
+                                   "--root", HERE.parent, "--sections", *args],
+                                  capture_output=True, text=True, timeout=20)
+        result = select("2", "长流程审批")
+        self.assertEqual(result.returncode, 0)
+        headings = [line for line in result.stdout.splitlines() if line.startswith("## ")]
+        self.assertEqual(headings, ["## 2. 业务设计与理解", "## 长流程审批"])
+        for args in (("1", "8"), ("3", "3"), ("1", "../outside"), ("2", "--tokens")):
+            result = select(*args)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(result.stdout)
+
+
 class BudgetTests(unittest.TestCase):
     """直接测试判定逻辑，只有端到端分词测试需要本地公开词表。"""
 
     def test_combined_inputs(self):
         sources = {folder.name: folder for folder in HERE.parent.iterdir() if folder.is_dir()}
         for name, length in (("team-async", 6), ("team-migration", 8), ("web-state", 10), ("resume-team", 5),
-                             ("team-batch", 8), ("team-history", 9)):
+                             ("team-batch", 8), ("team-history", 9), ("team-approval", 9),
+                             ("team-consistency", 8), ("team-evolution", 8)):
             events = budget.reading_events(name, sources)
             self.assertEqual(len(events), length, name)
             expected = budget.trace_metrics(events, len)
@@ -110,8 +204,7 @@ class BudgetTests(unittest.TestCase):
                 budget.session_metrics(StringIO(bad), "last", len)
 
     def test_session_rejects_invalid_counters_and_input(self):
-        for value in (None, {}, {"total_token_usage": dict(input_tokens=True,
-                      cached_input_tokens=0, output_tokens=1)}):
+        for value in (None, {}, dict(input_tokens=True, cached_input_tokens=0, output_tokens=1)):
             with self.assertRaises(ValueError):
                 budget.usage_totals(value)
         for raw in ('{"secret":"sentinel"', '["sentinel"]', '{"type":"event_msg"}',

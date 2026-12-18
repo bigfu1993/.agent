@@ -1,6 +1,6 @@
 ---
 name: game-ui-extension
-description: Extends a game concept or partial interface into a coherent screen system, player journey, feature flow, prioritized screen inventory, states, edge cases, and implementation-ready screen contracts. Use when users ask to expand an existing game UI, add related pages, audit missing screens, or plan a complete UI ecosystem.
+description: 从已有游戏概念或部分界面梳理玩家路径、缺失页面、状态和优先级，输出页面清单与契约。单页绘制用 game-ui-page-generator。
 ---
 
 # 游戏 UI 延展
@@ -9,7 +9,7 @@ description: Extends a game concept or partial interface into a coherent screen 
 
 ## 输入
 
-读取 `gdd.md`、`prd.md`、`interaction.md`、`spec.md`、`research.md`、`contracts/style-contract.yaml`、`plan.md` 和 `contracts/screen-contract.yaml`。若用户只给一张图，先判断它在核心循环中的位置。策划三文档缺失时，先调用 `game-ui-product-design` 再延展屏幕。
+若仅要求诊断已有截图或页面缺口，说明能观察到的入口和断点，标明待确认项，不自动创建项目。正式延展时读取 `gdd.md`、`prd.md`、`interaction.md`、`spec.md`、`research.md`、`contracts/style-contract.yaml`、`plan.md` 和 `contracts/screen-contract.yaml`。策划三文档缺失时先调用 `game-ui-product-design`。
 
 需要完整分类审计时读取 [references/screen-taxonomy.md](references/screen-taxonomy.md)；普通延展不必把分类全量载入。
 

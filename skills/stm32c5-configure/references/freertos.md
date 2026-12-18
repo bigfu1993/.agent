@@ -100,7 +100,7 @@ cube mx sw-config set-parameter-value -p "$p" -s "$s" -r FreeRTOS --parameter-pa
 
 ## 变更后的检查
 
-保存重载本次变更；需更新代码时暂存生成、比较并构建：
+保存重载本次变更；需更新代码时按[暂存导出与合并](../../stm32c5-project/references/regenerate.md)比较差异并核对构建授权：
 
 - `FreeRTOSConfig.h` 与需求一致，未改变无关 tick、堆和 FPU 设置。
 - heap 实现只编译一份，port 匹配编译器和内核。

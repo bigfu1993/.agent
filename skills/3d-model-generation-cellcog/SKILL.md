@@ -1,6 +1,6 @@
 ---
 name: 3d-model-generation-cellcog
-description: "AI 3D model generation powered by CellCog. Text-to-3D, image-to-3D — production-ready GLB files for games, AR/VR, e-commerce, and 3D printing. Game assets, product visualization, characters, props, environments, and batch generation."
+description: 用户指定 CellCog 做文本或图片转 3D、批量生成 GLB 时使用。普通建模建议、游戏设计和本地模型编辑不触发。
 metadata:
   openclaw:
     emoji: "💎"
@@ -8,9 +8,9 @@ metadata:
     requires:
       bins: [python3]
       env: [CELLCOG_API_KEY]
-author: CellCog
-homepage: https://cellcog.ai
-dependencies: [cellcog]
+  author: CellCog
+  homepage: https://cellcog.ai
+  dependencies: [cellcog]
 ---
 # 3D Model Generation - Turn Ideas Into 3D Models
 
@@ -18,32 +18,20 @@ dependencies: [cellcog]
 
 Most 3D generation tools need a single, perfectly composed reference image. CellCog takes *anything* — a text description, a rough sketch, a product photo, even a spreadsheet of 50 items — and handles the entire pipeline: reasoning about what you need, generating optimized reference images, and converting them into production-ready GLB files.
 
-## How to Use
+## 调用前核对
 
-For your first CellCog task in a session, read the **cellcog** skill for the full SDK reference — file handling, chat modes, timeouts, and more.
+- 确认用户已选择 CellCog，且授权覆盖要外发的素材、任务数量和可能的费用。只传本次所需数据，不发送密钥或无关项目文件。
+- 优先读当前可用的 `cellcog` 技能或对应版本 SDK 文档，核对 provider、文件上传方式、返回值、任务状态和计费档位。缺少可用依赖或授权时先交付提示词与素材清单，说明未提交任务。
+- 只检查 `CELLCOG_API_KEY` 是否已配置，不打印其值。示例中的 provider 应取实际宿主对应的值，异步通知仅发往已核实且获授权的会话。
 
-**OpenClaw (fire-and-forget):**
-```python
-result = client.create_chat(
-    prompt="[your task prompt]",
-    notify_session_key="agent:main:main",
-    task_label="my-task",
-    chat_mode="agent",
-)
-```
-
-**All agents except OpenClaw (blocks until done):**
 ```python
 from cellcog import CellCogClient
-client = CellCogClient(agent_provider="openclaw|cursor|claude-code|codex|...")
-result = client.create_chat(
-    prompt="[your task prompt]",
-    task_label="my-task",
-    chat_mode="agent",
-)
-print(result["message"])
+
+client = CellCogClient(agent_provider=provider)
+result = client.create_chat(prompt=prompt, task_label=task_label, chat_mode="agent")
 ```
 
+若提交超时或状态不明确，先按任务记录查重。未确认失败或超出原有授权时不重复提交。交付前检查返回的实际文件、格式及项目要求，不能把已受理当成已完成。
 
 ---
 
@@ -130,7 +118,7 @@ All 3D models are delivered as **GLB files** (binary glTF) — the universal web
 | Single models and props | `chat_mode="agent"` (defaults to the `"core"` tier) |
 | Cross-asset consistency across a full set | `chat_mode="agent", chat_tier="max"` |
 
-**The core tier is the default and handles most 3D generation well**, balanced speed and depth. **Upgrade to `chat_tier="max"`** when quality disappoints or the work is genuinely complex: just re-run the same prompt with `chat_tier="max"`.
+档位以当前服务契约为准。质量不满意时先检查原始要求与可修正项，付费重试或切换 `max` 须在用户已授权的范围内。
 
 Agent Team (`chat_mode="team"`) is reserved for deep research — don't use it for 3D generation.
 
@@ -192,7 +180,9 @@ Agent Team (`chat_mode="team"`) is reserved for deep research — don't use it f
 
 ---
 
-## If CellCog is not installed
+## 缺少依赖时
+
+以下为可选安装示例。仅在用户授权安装后，根据当前官方说明核对包来源、版本与目标环境，再选择相应方式。
 
 **Claude Code, Cursor, Codex + 70 more agents:** `npx skills add cellcog/skills --skill cellcog`
 **OpenClaw:** `openclaw skills install @cellcog/cellcog`

@@ -1,6 +1,6 @@
 ---
 name: game-ui-specification
-description: Creates and maintains production-oriented game UI specifications and shared visual contracts covering color, typography, layout, geometry, components, interaction states, adaptation, and image-generation constraints. Use when users ask for a game UI design system, visual rules, standardization, or consistent downstream page and asset generation.
+description: 制定或更新游戏 UI 设计系统和跨页面视觉规范，明确字体、颜色、组件状态、适配与生图约束。
 ---
 
 # 游戏 UI 规范
@@ -23,7 +23,7 @@ description: Creates and maintains production-oriented game UI specifications an
 2. 从参考图提取风格语言，不复刻具体角色、商标或完整页面。
 3. 选择适配目标平台的参考尺寸、安全区和密度。
 4. 定义颜色、字体、几何、材质、光源、图标视角和状态。
-5. 更新 `style-contract.yaml`；未知值不得用“待定”掩盖，应给出可调整的默认值。
+5. 更新 `style-contract.yaml`。可回退的未知值标明建议值及假设，涉及平台、范围或关键交互时先确认，未决项保留草稿状态。
 6. 检查每条规则能否被页面和组件提示词引用。
 
 全局值与语义别名按[设计 Token 规范](references/design-tokens.md)维护；`style-contract.yaml` 是单一事实来源，不另建冲突的平行 Token 文件。
@@ -69,7 +69,7 @@ description: Creates and maintains production-oriented game UI specifications an
 - 同一组件状态只能有一套定义。
 - 所有页面共享光向、材质词汇、圆角等级和图标视角。
 - 若修改已批准契约，将依赖资源标记为 `stale`，不要静默覆盖。
-- 完成评审后把 `status` 设为 `approved`。
+- 用户选定样式且评审通过后才把 `status` 设为 `approved`。记录批准依据，不能把生成候选稿当成批准。
 
 ## 输出
 

@@ -13,6 +13,6 @@ license: MIT
 3. 接手工程或从例程开始，读[工程识别与其他入口](references/existing-and-examples.md)。已有工具链、布局、RTOS API 保持原选择，除非任务要求迁移。
 4. `.ioc2` 是复合工程容器，使用 `cube mx` 读写；不做 JSON 反序列化后整体重写。
 5. 引脚和外设任务进入[配置技能](../stm32c5-configure/SKILL.md)。生成前必须读[安全重新生成](references/regenerate.md)：导出到新的空目录，检查完整差异并合并。
-6. 需要交付可构建工程时用[构建步骤](../stm32c5-build/references/build.md)取得 ELF，再说明是否具备烧录和功能测试条件。
+6. 明确要求交付可构建工程时用[构建步骤](../stm32c5-build/references/build.md)取得 ELF，再说明是否具备烧录和功能测试条件。
 
 按任务判断完成：识别任务给出工程事实；创建/维护任务确认配置已保存、依赖可恢复且应用保留；要求可构建交付时验证实际构建。创建工程不自动授权烧录连接中的其他板卡。

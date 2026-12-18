@@ -25,10 +25,12 @@ description: 在本地启动 DexPilot Desktop 与 dexpilot Host、为指定型�
 
 ## 执行路径
 
+按本次授权选择步骤。只预检时不构建、安装或启动，只安装时不顺带启动服务。连接设备与启动采集分别核对授权。
+
 1. [预检与型号选择](references/preflight.md)：确认目录、版本、平台、占用和原生组件来源。
 2. [构建与启动 Host](references/backend.md)：按当前构建入口准备 Host/Adapter，决定托管或外部运行；后端源码与原有配置默认只读。
 3. [装配与安装本地组件](references/components.md)：前端/geometry 可开发链接；Adapter/设备 SDK 用本地校验包，形成完整型号开发方案。
-4. 用 [scripts/verify-local-solution.mjs](scripts/verify-local-solution.mjs) 对方案 dry-run：只读、无网络、不执行组件、不安装；读取目标 Desktop 的实际校验器。再通过其安装器写入明确的开发库。
+4. 用 [scripts/verify-local-solution.mjs](scripts/verify-local-solution.mjs) 对方案做 dry-run。它会加载并运行目标 Desktop 的 JavaScript 校验器及其依赖，只在可信的目标仓库执行。来源不明时仅静态核对清单，注明未运行校验器。校验通过且安装与新增权限均已授权时，再由安装器写入指定开发库。
 5. [启动 Desktop](references/desktop.md)：显式绑定同一插件库与隔离 userData；托管时由 Desktop 拉起 Host，外接时先确认 Host 健康。
 6. [验证、恢复与退出](references/verify-recover.md)：核对实际窗口、后端会话、原生准备/准入、设备与数据链路；失败给出恢复路径。
 

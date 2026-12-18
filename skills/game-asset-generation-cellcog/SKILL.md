@@ -1,6 +1,6 @@
 ---
 name: game-asset-generation-cellcog
-description: "AI game asset generation and game development powered by CellCog. Character-consistent art, sprites, tilesets, music, UI, 3D models, GDDs, level design, game prototypes. Cohesive game assets across every modality from a single prompt."
+description: 使用 CellCog 生成成套游戏素材、动画帧或多模态资源。适用于用户指定该服务的游戏制作，独立 GLB 任务用 3d-model-generation-cellcog。
 metadata:
   openclaw:
     emoji: "🎮"
@@ -8,9 +8,9 @@ metadata:
     requires:
       bins: [python3]
       env: [CELLCOG_API_KEY]
-author: CellCog
-homepage: https://cellcog.ai
-dependencies: [cellcog]
+  author: CellCog
+  homepage: https://cellcog.ai
+  dependencies: [cellcog]
 ---
 # Game Asset Generation - Build Game Worlds, Not Just Sprites
 
@@ -18,32 +18,20 @@ Game development assets and prototypes with character consistency across all ass
 
 Game development is a multi-discipline problem — mechanics, art, music, UI, and level design all need to feel unified. CellCog reasons deeply about your game's vision first, then produces character-consistent art, tilesets, music, sound effects, UI elements, 3D models, and full game design documents — all cohesive from a single brief.
 
-## How to Use
+## 调用前核对
 
-For your first CellCog task in a session, read the **cellcog** skill for the full SDK reference — file handling, chat modes, timeouts, and more.
+- 确认用户已选择 CellCog，且授权覆盖要外发的素材、任务数量和可能的费用。只传本次所需数据，不发送密钥或无关项目文件。
+- 优先读当前可用的 `cellcog` 技能或对应版本 SDK 文档，核对 provider、文件上传方式、返回值、任务状态和计费档位。缺少可用依赖或授权时先交付提示词与素材清单，说明未提交任务。
+- 只检查 `CELLCOG_API_KEY` 是否已配置，不打印其值。示例中的 provider 应取实际宿主对应的值，异步通知仅发往已核实且获授权的会话。
 
-**OpenClaw (fire-and-forget):**
-```python
-result = client.create_chat(
-    prompt="[your task prompt]",
-    notify_session_key="agent:main:main",
-    task_label="my-task",
-    chat_mode="agent",
-)
-```
-
-**All agents except OpenClaw (blocks until done):**
 ```python
 from cellcog import CellCogClient
-client = CellCogClient(agent_provider="openclaw|cursor|claude-code|codex|...")
-result = client.create_chat(
-    prompt="[your task prompt]",
-    task_label="my-task",
-    chat_mode="agent",
-)
-print(result["message"])
+
+client = CellCogClient(agent_provider=provider)
+result = client.create_chat(prompt=prompt, task_label=task_label, chat_mode="agent")
 ```
 
+若提交超时或状态不明确，先按任务记录查重。未确认失败或超出原有授权时不重复提交。交付前检查返回的实际文件、格式及项目要求，不能把已受理当成已完成。
 
 ---
 
@@ -179,7 +167,7 @@ Make your game feel polished:
 | Individual assets and small sets | `chat_mode="agent"` (defaults to the `"core"` tier) |
 | Full game concepts, complex world building, style-consistent asset fleets | `chat_mode="agent", chat_tier="max"` |
 
-**The core tier is the default and handles most game asset generation well**, balanced speed and depth. **Upgrade to `chat_tier="max"`** when quality disappoints or the work is genuinely complex: just re-run the same prompt with `chat_tier="max"`.
+档位以当前服务契约为准。质量不满意时先检查原始要求与可修正项，付费重试或切换 `max` 须在用户已授权的范围内。
 
 Agent Team (`chat_mode="team"`) is reserved for deep research — don't use it for game asset generation.
 
@@ -250,7 +238,9 @@ Agent Team (`chat_mode="team"`) is reserved for deep research — don't use it f
 
 ---
 
-## If CellCog is not installed
+## 缺少依赖时
+
+以下为可选安装示例。仅在用户授权安装后，根据当前官方说明核对包来源、版本与目标环境，再选择相应方式。
 
 **Claude Code, Cursor, Codex + 70 more agents:** `npx skills add cellcog/skills --skill cellcog`
 **OpenClaw:** `openclaw skills install @cellcog/cellcog`

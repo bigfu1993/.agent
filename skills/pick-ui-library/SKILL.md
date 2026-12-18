@@ -1,6 +1,6 @@
 ---
 name: pick-ui-library
-description: Pick the right library for a given frontend task from a curated, opinionated list — numbers, OTP inputs, charts, command menus, virtualization, drag and drop, toasts, state, styling, and more. Only runs when explicitly invoked; it does not trigger on its own.
+description: 仅在用户点名时，结合已用依赖和项目约束为具体 Web 交互推荐 UI 库。选型请求不包含安装授权。
 disable-model-invocation: true
 ---
 
@@ -10,8 +10,8 @@ A lookup skill. When invoked with a task ("I need toasts", "what should I use fo
 
 ## How to use this
 
-1. **Identify the task**, not the library the user named. "I need to show a dropdown" is a UI-primitives task (base-ui), even if they asked about something else.
-2. **Check what's already installed.** Look at `package.json` first. If the project already uses a listed library, use it. If it uses a competitor (e.g. react-window instead of Virtuoso), flag the recommendation but don't churn the dependency without being asked.
+1. **先确认所需能力与已指定的技术栈。** 用户已指定库时先回答该库的问题。仅在用户需要选型或替代方案时使用下表，并检查现有框架、兼容性与依赖成本。
+2. **Check what's already installed.** Look at `package.json` first. Prefer compatible installed libraries within the requested constraints. If it uses a competitor (e.g. react-window instead of Virtuoso), flag the recommendation but don't churn the dependency without being asked.
 3. **Recommend one library**, state what it's for in one sentence, and install/wire it up if that's part of the request. Don't present a menu of options when the list has a clear answer.
 4. If the task isn't covered by the list, say so explicitly and recommend from your own knowledge — but be clear you've left the curated list.
 

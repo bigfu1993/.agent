@@ -1,6 +1,6 @@
 ---
 name: game-ui-page-generator
-description: Designs and generates one complete game UI page at a time using an approved style and screen contract, producing a page brief, reproducible image prompt, negative constraints, an actual visual asset when image generation is available, and a manifest entry. Use for home, task, ranking, shop, inventory, character, event, reward, settlement, login, onboarding, HUD, or other game screens.
+description: 根据游戏视觉规范和页面契约生成一个页面的方案、提示词及可用图稿，适用于首张基准页或后续单页。
 ---
 
 # 游戏 UI 单页视觉生成
@@ -15,7 +15,7 @@ description: Designs and generates one complete game UI page at a time using an 
 - `spec.md` 与 `research.md`
 - `contracts/style-contract.yaml`
 - 目标页面在 `contracts/screen-contract.yaml` 中的条目
-- 已批准的基准页面及 `asset-manifest.yaml`
+- `contracts/asset-manifest.yaml` 和已有的获批基准页。首次生成基准页时没有前序基准页，先提交探索稿，保留未批准状态
 
 若策划三文档缺失或仍为 `draft` 且用户未明确跳过，停止生图，改调生成第一步 `game-ui-product-design`。
 若样式契约仍为 `draft`，可以生成探索稿，但资源不得标记为已批准。
@@ -54,7 +54,7 @@ description: Designs and generates one complete game UI page at a time using an 
 - 主角色、场景或核心玩法焦点
 - 契约中的色彩、材质、光源、圆角、描边和图标语言
 - 可点击质感、信息层级、中文策略、画面质量
-- 与已批准基准页保持一致的要求
+- 已有基准页时，列出要保持一致的视觉约束
 
 反向限制至少包含：
 

@@ -1,6 +1,6 @@
 ---
 name: apple-design
-description: Apple's approach to interface design and fluid, physical motion, translated for the web. Use when building or reviewing gesture-driven UI, spring animations, drag/swipe/sheet interactions, momentum and interruptible transitions, translucent materials and depth, typography (optical sizing, tracking, leading), reduced-motion, or the design foundations (feedback, spatial consistency, restraint) behind Apple-style interfaces.
+description: 将 Apple 风格的直接操控与动态设计应用于 Web 手势、抽屉、动量、弹簧和半透明材质。适用于明确追求这种交互体验的设计、实现与评审。
 ---
 
 # Apple Design
@@ -104,7 +104,8 @@ When a gesture ends, the animation must **continue at the finger's exact velocit
 Pass the pointer's release velocity as the spring's initial velocity. Some spring APIs want **relative** velocity — normalize it by the remaining distance to the target:
 
 ```
-relativeVelocity = gestureVelocity / (targetValue − currentValue)
+remaining = targetValue − currentValue
+relativeVelocity = remaining == 0 ? 0 : gestureVelocity / remaining
 ```
 
 Example: element at `y=50`, target `y=150` (100px to go), finger moving 50px/s → initial spring velocity = `50 / 100 = 0.5`. Framer Motion / Motion take absolute px/s velocity directly (`velocity` option), so you usually hand it the raw value.

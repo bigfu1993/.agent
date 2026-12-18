@@ -38,7 +38,7 @@ git -C STM32CubeC5 submodule status
 
 3. 已有克隆缺文件时使用 `git submodule update --init --recursive`，不从另一个版本复制随机驱动补缺口。需要可复现版本时固定官方 tag/commit。
 4. 读例程 README、`cube-dcm.json`、预设和 board/application 配置。Example Library、Package Creator、Pack 导出的目录可能不同，不能强制改成 `Core/Src`。
-5. 先构建未修改的例程，再替换引脚、时钟和应用逻辑。板载 LED、晶振、串口、收发器与自制板不同的地方逐项改。
+5. 保留原始例程作为对照。若明确要求验证构建，先构建未修改的例程，再对比适配结果。板载 LED、晶振、串口、收发器与自制板不同的地方逐项改。
 
 例程的选项、板级覆盖与文件组织以其说明为准：[官方例程配置入口](https://dev.st.com/stm32cube-docs/examples/2.0.0/en/configure/config_toc.html)。例程不是完整订货号兼容性的自动证明。
 

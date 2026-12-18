@@ -1,6 +1,6 @@
 ---
 name: game-ui-sprite-sheet-splitter
-description: Splits a generated game UI sprite sheet or component board into individual transparent PNG elements, writes crop metadata, validates dimensions and alpha channels, and packages all PNG files into a ZIP archive. Use after component breakdown when users ask to cut a combined sprite sheet, isolate every button/icon/card/effect, export single elements, remove a solid background, or deliver a downloadable PNG asset pack.
+description: 把游戏 UI 雪碧图或组件合图切分为独立透明 PNG，检查尺寸与透明度，交付裁切清单和 ZIP。
 ---
 
 # 游戏 UI 雪碧图拆分与 PNG 打包
@@ -48,7 +48,7 @@ description: Splits a generated game UI sprite sheet or component board into ind
 
 ## 自动拆分
 
-执行：
+下例依赖项目根目录的脚本，技能未附带该脚本。核对其参数、模式与输出位置后，在项目根替换占位符再执行。缺失时使用项目已有的等效工具，若无法完成则说明缺失的产物与验证，不得将流程描述当作交付文件。
 
 ```bash
 python3 scripts/split_sprite_sheet.py <source.png> \
@@ -58,7 +58,7 @@ python3 scripts/split_sprite_sheet.py <source.png> \
   --prefix <pack-id>
 ```
 
-默认行为：
+核对当前工具是否实现以下行为：
 
 1. 输入有透明通道时按 Alpha 检测。
 2. 输入不透明时采样边缘背景色。
@@ -136,7 +136,7 @@ items:
 --padding 8
 ```
 
-重新输出时显式使用 `--force`，不得静默覆盖已批准包。
+重新输出优先使用新版本目录和 ZIP 文件名。仅在用户已授权覆盖指定未批准产物，且确认脚本支持该参数时使用 `--force`。不得覆盖已批准包。
 
 ## 项目契约
 
@@ -180,7 +180,7 @@ items:
 <pack-id>-png.zip
 ```
 
-确定组件语义后可重命名为：
+以上序号仅用于检测中间产物。确定组件语义后须使用语义文件名，例如：
 
 ```text
 button-primary-default.png

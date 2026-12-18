@@ -1,6 +1,6 @@
 ---
 name: game-ui-component-breakdown
-description: Breaks an approved game UI page or visual style into reusable, individually generated component assets with clean edges, transparent backgrounds where appropriate, stable naming, states, dimensions, prompts, and traceable manifest records. Use for UI slicing, transparent buttons, icons, cards, modals, navigation, characters, props, frames, labels, effects, or development handoff.
+description: 将已批准的游戏界面或视觉方案拆成可复用的透明组件、图标和状态素材。已有合图需裁切时用 game-ui-sprite-sheet-splitter。
 ---
 
 # 游戏 UI 组件拆解
@@ -34,7 +34,7 @@ description: Breaks an approved game UI page or visual style into reusable, indi
 2. 建立组件 ID、分类、用途、复用性、尺寸、状态和源页面关系。
 3. 区分页面专属组件与跨页面基础组件。
 4. 为每个组件写一份可独立执行的提示文件。
-5. 图片工具可用时逐个生成，不把多个组件排成素材板。
+5. 图片工具可用时默认逐个生成。仅在选择下述雪碧图模式时生成合图。
 6. 检查边缘、透明通道、裁切、光向和比例。
 7. 更新组件契约和资源清单。
 
@@ -110,7 +110,7 @@ description: Breaks an approved game UI page or visual style into reusable, indi
 - 非背景组件透明要求正确
 - 没有文字、乱码、脏边、背景残留或意外裁切
 - 状态之间轮廓稳定，视觉差异符合契约
-- 文件名使用 `<component-id>-<state>-v<数字>.<ext>`
+- 独立组件原稿用 `<component-id>-<state>-v<数字>.<ext>` 保留版本。切片包中的语义 PNG 按命名规范，通过 manifest 追溯原稿版本
 - 每个资源在 manifest 中单独登记
 
 工具不可用时保留提示词，将状态设为 `pending-generation`，不得伪造透明素材。

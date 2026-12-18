@@ -1,109 +1,29 @@
 ---
 name: review-animations
-description: 审阅指定代码改动的界面动效、性能和可访问性，按可复现证据给出问题及修改建议。
+description: 仅点名时审阅动效改动、性能和可访问性，按证据给结论。
 disable-model-invocation: true
 ---
 
-# Reviewing Animations
+# 代码变更的动效审阅
 
-本技能只覆盖动效审阅。用户同时要求普通代码审阅或修复时，相关部分按项目流程继续。只报告有证据的问题，允许无发现。
+仅在用户点名时使用，只审指定范围内的动效。普通审阅或修复请求按项目流程另行处理。核对改动及实际调用，排除有据例外。涉及参数或引用时查 [STANDARDS.md](STANDARDS.md) 对应章节。
 
-已有获授权的录屏且工具支持时，按时间点核实交互与过渡。静态图不能证明时长、掉帧或手感。未运行的推断需注明依据和复现方法。
+## 逐项复核
 
-For the full rule catalog (easing curves, duration tables, spring config, gestures, clip-path, performance, a11y), see [STANDARDS.md](STANDARDS.md). Load it whenever a finding needs a precise value or citation.
+按以下顺序选择最小有效修正。
 
-## The Ten Non-Negotiable Standards
+1. **必要性与频率**。检查反馈、状态、空间关系、讲解或防突变的用途。移除键盘触发、命令面板、每天 100 次以上及高频纯装饰动效，保留即时反馈。每天数十次明显减弱，少见体验可适度强调。
+2. **时长与缓动**。常规 UI 优先短于 300ms，超出须有依据。进出场优先 ease-out 或对应自定义曲线。检查慢启动的 ease-in、突兀纯淡入及长按与松开等速的问题。刻意操作可慢，响应要快。
+3. **空间与中断**。菜单、提示、浮层从触发点展开，模态可居中。避免 `scale(0)`，可用 `scale(0.95)`（0.9–0.97）配合 `opacity: 0`。快速重触发的通知、开关应从当前状态过渡，手势用可重定向的弹簧，核实反向拖动与关闭方向。
+4. **性能**。检查 `transition: all`、逐帧布局、重模糊、繁忙时 Motion 的 `x/y/scale` 及父级 CSS 变量引发的样式重算。显式限定属性，优先 `transform` 和 `opacity`，预设动效可用 CSS、`@starting-style` 或 WAAPI。将风险与实测回退分列。
+5. **无障碍与一致性**。核对 `prefers-reduced-motion`，减弱时可保留颜色与透明度，去掉大幅运动。悬停限定 `@media (hover: hover) and (pointer: fine)`。按产品与频率判断是否适合 30–80ms 列表错峰或轻微模糊消除重影。
 
-Every animation in the diff is measured against these. A violation is a finding.
+## 证据与结论
 
-1. **Justified motion.** Every animation must answer "why does this animate?" — spatial consistency, state indication, feedback, explanation, or preventing a jarring change. "It looks cool" on a frequently-seen element is a block.
+代码注明 `文件:行号`，截图标区域，录屏仅在授权与工具允许时检查并注明时间点。流畅度、时序和中断须看实际交互或涵盖操作的连续画面，可慢放、逐帧复核。推断列依据与复现方式。
 
-2. **Frequency-appropriate.** Match motion to how often it's seen. Keyboard-initiated and 100+/day actions get **no** animation. Tens/day gets reduced motion. Occasional gets standard. Rare/first-time can have delight.
+除非用户另指定格式，有问题时按影响排序，用一张表逐项列原实现、建议、原因与证据。无发现省略空表。结尾按先后顺序采用首个符合的结论。
 
-3. **Responsive easing.** Entering/exiting elements use `ease-out` or a strong custom curve. `ease-in` on UI is a block — it delays the moment the user watches most. Built-in CSS easings are too weak; expect custom cubic-beziers.
-
-4. **Sub-300ms UI.** UI animations stay under 300ms; anything slower on a UI element needs justification or it's a finding. Per-element budgets live in [STANDARDS.md](STANDARDS.md).
-
-5. **Origin & physical correctness.** Popovers/dropdowns/tooltips scale from their trigger (`transform-origin`), not center. Never animate from `scale(0)` — start from `scale(0.9–0.97)` + opacity (Modals are exempt — they stay centered.)
-
-6. **Interruptibility.** Rapidly-triggered or gesture-driven motion (toasts, toggles, drags) must be interruptible — CSS transitions or springs that retarget from current state, not keyframes that restart from zero.
-
-7. **Rendering cost.** Prefer `transform` and `opacity`. For layout changes, blur, or motion shorthands under load, check the measured effect. Flag unverified risks separately from observed regressions.
-
-8. **Accessibility.** `prefers-reduced-motion` is honored (gentler, not zero — keep opacity/color, drop movement). Hover animations are gated behind `@media (hover: hover) and (pointer: fine)`.
-
-9. **Asymmetric enter/exit.** Deliberate actions (a press, a hold, a destructive confirm) animate slower; system responses snap. Symmetric timing on a press-and-release or hold interaction is a finding.
-
-10. **Cohesion.** Motion matches the component's personality and the rest of the product — playful can be bouncier, a dashboard stays crisp. Mismatched personality, or a jarring crossfade where a subtle blur would bridge two states, is a finding. When unsure whether motion feels right, the strongest move is often to delete it.
-
-## Aggressive Escalation Triggers
-
-Check these first. Cite the specific evidence and account for deliberate, verified exceptions.
-
-- `transition: all` (unbounded property animation)
-- `scale(0)` or unjustified pure fades outside reduced-motion modes
-- `ease-in` on any UI interaction; weak built-in easing on a deliberate animation
-- Animation on a keyboard shortcut, command-palette toggle, or 100+/day action
-- UI duration > 300ms with no stated reason
-- `transform-origin: center` on a trigger-anchored popover/dropdown/tooltip
-- Keyframes on toasts, toggles, or anything added/triggered rapidly
-- Animating layout properties (`width`/`height`/`margin`/`padding`/`top`/`left`)
-- Framer Motion `x`/`y`/`scale` props on motion that runs while the page is busy
-- Updating a CSS variable on a parent to drive a child transform (style recalc storm)
-- Missing `prefers-reduced-motion` handling on movement
-- Ungated `:hover` motion
-- Symmetric enter/exit timing on a press-and-release or hold interaction
-- Everything-at-once entrance where a 30–80ms stagger belongs
-
-## Remedial Preference Hierarchy
-
-When proposing fixes, prefer earlier moves over later ones:
-
-1. **Delete the animation** (high-frequency / no purpose / keyboard-triggered).
-2. **Reduce it** — shorter duration, smaller transform, fewer animated properties.
-3. **Fix the easing** — swap `ease-in`→`ease-out`/custom curve; use a strong cubic-bezier.
-4. **Fix the origin/physicality** — correct `transform-origin`; replace `scale(0)` with `scale(0.95)`+opacity.
-5. **Make it interruptible** — keyframes → transitions, or a spring for gesture-driven motion.
-6. **Move it to the GPU** — layout props → `transform`/`opacity`; shorthand → full `transform` string; WAAPI for programmatic CSS.
-7. **Asymmetric timing** — slow the deliberate phase, snap the response.
-8. **Polish** — blur to mask crossfades, stagger for groups, `@starting-style` for entry, spring for "alive" elements.
-9. **Accessibility & cohesion** — add reduced-motion + hover gating; tune to match the component's personality.
-
-## Required Output Format
-
-Use the following two parts within the review result unless the user requested another format. With no findings, omit the empty table. If the evidence is insufficient for a verdict, list the checks still needed.
-
-### Part 1 — Findings table (when issues exist)
-
-A single markdown table. One row per issue. Never a "Before:/After:" list.
-
-| Before | After | Why |
-| --- | --- | --- |
-| `transition: all 300ms` | `transition: transform 200ms ease-out` | Specify exact properties; `all` animates unintended properties off-GPU |
-| `transform: scale(0)` | `transform: scale(0.95); opacity: 0` | Nothing appears from nothing — `scale(0)` looks like it came from nowhere |
-| `ease-in` on dropdown | `ease-out` + custom curve | `ease-in` delays the moment the user watches most; feels sluggish |
-| `transform-origin: center` on popover | `var(--transform-origin)` (Base UI) | Popovers scale from their trigger, not center (modals are exempt) |
-
-### Part 2 — Verdict or remaining checks
-
-Group remaining commentary by impact tier, highest first. Omit empty tiers.
-
-1. **Feel-breaking regressions** — sluggish easing, comes-from-nowhere, fires on high-frequency/keyboard actions.
-2. **Missed simplifications** — animations that should be removed or drastically reduced.
-3. **Performance** — non-GPU properties, dropped-frame risks, recalc storms.
-4. **Interruptibility & timing** — keyframes where transitions/springs belong; symmetric timing that should be asymmetric.
-5. **Origin, physicality & cohesion** — wrong origin, mismatched personality, jarring crossfades.
-6. **Accessibility** — reduced-motion and pointer/hover gating.
-
-Use the first applicable outcome.
-
-- **Block** — any feel-breaking regression, animation on a keyboard/high-frequency action, `scale(0)`/`ease-in` on UI, or a measured rendering regression with a verified fix.
-- **待核实** — 没有已证实的阻断项，但仍缺必要证据时，列出缺口与复验动作，暂缓通过或阻断。单帧只能核对静态表现。时序、流畅度和可中断性须看实际交互或覆盖相应操作的动态证据。
-- **Approve** — all applicable checks verified, no feel-breaking regressions, no obvious motion that should be deleted, durations and easing within bounds, interruptibility handled where needed, reduced-motion respected.
-
-Cite `file:line` for code, a region for screenshots or a timestamp for recordings. When a value is needed (a curve, a duration, a spring config), pull the exact one from [STANDARDS.md](STANDARDS.md) rather than approximating.
-
-## Guidelines
-
-- Prefer CSS transitions/`@starting-style`/WAAPI for predetermined motion; JS/springs for dynamic, interruptible, gesture-driven motion.
-- When unsure whether motion feels right, recommend reviewing it in slow motion / frame-by-frame and with fresh eyes the next day rather than guessing.
+- **Block**　已证实交互回退、键盘或高频动作动画、UI 中的 `scale(0)` 或 `ease-in`，或有已验证修复的实测渲染回退。
+- **待核实**　未证实阻断项但缺必要证据。列缺口与复验动作。仅凭单帧不得判断流畅度或强行通过、阻断。
+- **Approve**　适用项均已核实，无阻断或明显应删除的动效，时长、缓动、中断与减弱模式符合要求。

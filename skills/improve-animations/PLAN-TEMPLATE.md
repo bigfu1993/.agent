@@ -1,73 +1,30 @@
-# Plan Template
+# 动效计划模板
 
-模板只规定内容。仅在对话中交付时，不创建目录、计划文件或索引。保存与维护范围遵循[技能入口](SKILL.md)和用户授权。计划应包含执行者所需的上下文，避免引用“上面的审计”或“刚才讨论的缓动”。
+模板只规定内容。仅在对话交付时不写目录、文件或索引。保存与维护遵循[入口](SKILL.md)和用户授权。通常每个问题一份计划，文件和修法都相同的可合并。参数查项目或[审计清单](AUDIT.md)，无需读原对话即可执行。
 
 ```markdown
-# NNN — <Short imperative title>
+# NNN — <具体动作>
 
-- **Status**: TODO
-- **Commit**: <output of `git rev-parse --short HEAD` when this plan was written>
-- **Severity**: HIGH | MEDIUM | LOW
-- **Category**: <audit category>
-- **Estimated scope**: <n files, rough size>
+- 状态 TODO
+- 基线 <可取得时写提交版本>
+- 严重度 <HIGH / MEDIUM / LOW>
+- 类别与范围 <类别、受影响文件>
 
-## Problem
+## 问题和目标
 
-What is wrong, where, and why it matters to how the product feels. Cite every
-location as `path/to/file.tsx:123` and include the current code verbatim:
+<文件及行号、现有代码、用户影响、目标片段与精确参数。说明项目约定，给出一处可参照的实现。>
 
-​```css
-/* src/components/dropdown.css:14 — current */
-.dropdown { transition: all 400ms ease-in; }
-​```
+## 步骤与边界
 
-## Target
+1. <按顺序列文件、改动及预期结果。>
+2. <列出范围外文件。默认只改动效，不动结构、不加依赖。版本漂移导致步骤失效时暂停该步，说明差异。>
 
-The exact end state. Every value spelled out — curves, durations, spring
-configs, media queries. Never "use a nicer easing":
+## 验收
 
-​```css
-/* target */
-.dropdown {
-  transition: transform 200ms var(--ease-out), opacity 200ms var(--ease-out);
-  transform-origin: var(--transform-origin);
-}
-​```
-
-## Repo conventions to follow
-
-How this codebase already does it, with one exemplar the executor should
-imitate (token names, file placement, prop patterns):
-
-- Easing tokens live in `src/styles/tokens.css`; add new curves there, e.g. `--ease-out: cubic-bezier(0.23, 1, 0.32, 1);`
-- <exemplar file:line that already does this correctly>
-
-## Steps
-
-1. <One concrete edit per step: file, what changes, resulting code.>
-2. …
-
-## Boundaries
-
-- Do NOT touch <files/components out of scope>.
-- Do NOT change markup/structure — motion properties only (unless a step says otherwise).
-- Do NOT add new dependencies.
-- If a step doesn't match the code you find (drift since the commit stamp), STOP and report instead of improvising.
-
-## Verification
-
-- **Mechanical**: <authorized checks and expected outcomes. List builds separately if not authorized>.
-- **Feel check**: run the UI, trigger <interaction>, and confirm:
-  - <observable check, e.g. "the dropdown scales from its trigger, not from center">
-  - <e.g. "spamming the toggle never restarts the animation from zero">
-  - In DevTools, set playback to 10% (Animations panel) and confirm <detail>.
-  - Toggle `prefers-reduced-motion` (Rendering panel) and confirm movement is dropped but opacity feedback remains.
-- **Done when**: <machine- or eye-checkable completion criteria>.
+- <获准检查的命令及预期结果，未获授权的构建单列待验。>
+- <从实际入口触发，描述可观察结果。以 10% 速度或逐帧检查起点和同步。快速反复操作验证可中断，手势优先真机。>
+- <开启 prefers-reduced-motion，检查位移减少且反馈保留。>
+- <明确完成条件、证据和未实测项。>
 ```
 
-## Notes for the plan author
-
-- One plan per finding. If two findings share every file and the same fix pattern (e.g. the same easing token swap across components), they may merge into one plan.
-- Pull every value from [AUDIT.md](AUDIT.md) — never approximate from memory.
-- The feel check is not optional. Motion can be mechanically correct and still feel wrong; give the executor (or the human reviewing the executor's diff) concrete things to watch for in slow motion.
-- 仅在保存或维护范围包含索引时，更新实际计划目录内的索引。列出编号、标题、严重度、状态、建议执行顺序及依赖。沿用已有索引，需新建时使用同目录的 `README.md`，不覆盖无关文件。
+仅授权包含索引时才更新同目录的既有索引。需新建时用 `README.md`，不覆盖无关内容。列出编号、标题、严重度、状态、建议顺序和依赖。

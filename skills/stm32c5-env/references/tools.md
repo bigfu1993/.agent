@@ -4,6 +4,8 @@
 
 ## 找到实际程序
 
+找不到 `cube` 时可复用 VS Code 的 STM32CubeIDE Core 扩展。核对实际版本，在 `~/.vscode/extensions/stmicroelectronics.stm32cube-ide-core-*/resources/binaries/` 对应平台和架构目录查找。
+
 Windows PowerShell：
 
 ```powershell

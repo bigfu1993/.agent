@@ -76,13 +76,13 @@ Mouse interactions: interpolate with `useSpring` rather than tying value directl
 
 ## Interruptibility
 
-CSS **transitions** can be interrupted and retargeted mid-animation; **keyframes** restart from zero. For anything triggered rapidly (toasts being added, toggles), transitions are smoother.
+快速重触发时，优先用能从当前状态改向的 CSS 过渡。核实重播关键帧是否导致从头跳变。
 
 ```css
 /* Interruptible — good for dynamic UI */
 .toast { transition: transform 200ms ease-out; }
 
-/* Not interruptible — avoid for dynamic UI */
+/* 重播前检查中断位置 */
 @keyframes slideIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
 ```
 
@@ -110,18 +110,10 @@ Slow where the user is deciding, fast where the system responds.
 ## Performance
 
 - **Prefer `transform` and `opacity`**. Measure the cost of layout, paint, and compositing on target devices before accepting exceptions such as blur.
-- **Don't drive child transforms via a CSS variable on the parent** — it recalcs styles for all children. Set `transform` directly on the element.
-  ```js
-  element.style.setProperty('--swipe-amount', `${d}px`); // bad: recalc on all children
-  element.style.transform = `translateY(${d}px)`;        // good: only this element
-  ```
-- **Framer Motion shorthands are NOT hardware-accelerated.** `x`/`y`/`scale` run on the main thread via rAF and drop frames under load. Use the full transform string:
-  ```jsx
-  <motion.div animate={{ x: 100 }} />                          // drops frames under load
-  <motion.div animate={{ transform: "translateX(100px)" }} />  // hardware accelerated
-  ```
-- **CSS animations beat JS under load** — they run off the main thread; rAF-based animations stutter while the browser loads/scripts/paints. Use CSS for predetermined motion, JS for dynamic/interruptible.
-- **WAAPI** gives JS control with CSS performance (hardware-accelerated, interruptible, no library):
+- 直接在目标设置 `transform`，避免高频更新父级继承变量使后代反复计算样式。
+- 目标设备繁忙时对比 Motion 的 `x`、`y`、`scale` 与完整写法 `animate={{ transform: "translateX(100px)" }}`。是否加速、是否掉帧取决于实现和运行条件。
+- 预设动效可用 CSS。需要脚本控制时可用 WAAPI，动态手势可用 JS 与弹簧。示例中的裁切仍应实测。
+
   ```js
   element.animate([{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }],
     { duration: 1000, fill: 'forwards', easing: 'cubic-bezier(0.77, 0, 0.175, 1)' });

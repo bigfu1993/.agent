@@ -1,115 +1,47 @@
-# Animation Audit Playbook
+# 动效审计清单
 
-The eight audit categories, what to look for in each, and the exact target values to cite in findings and plans. Distilled from Emil Kowalski's design engineering philosophy ([emilkowal.ski](https://emilkowal.ski/)). Never approximate a value that appears here — copy it.
+参考 [Emil Kowalski](https://emilkowal.ski/) 的设计工程方法。先查项目变量与实际调用。使用下列参考值时保留原数值和单位，注明有据例外。
 
-## 1. Purpose & frequency
+## 1. 目的与频率
 
-Every animation must answer "why does this animate?" — spatial consistency, state indication, feedback, explanation, or preventing a jarring change. "It looks cool" on a frequently-seen element is not a purpose.
+确认动作提供反馈、说明状态与空间关系、减少突变或用于讲解。键盘、命令面板和每天 100 次以上的操作移除动画。每天数十次优先移除或大幅减弱。偶发窗口可用常规动效，装饰留给首次引导等少见场景。
 
-| Frequency | Decision |
-| --- | --- |
-| 100+ times/day (keyboard shortcuts, command palette toggle) | No animation. Ever. |
-| Tens of times/day (hover effects, list navigation) | Remove or drastically reduce |
-| Occasional (modals, drawers, toasts) | Standard animation |
-| Rare / first-time (onboarding, feedback, celebrations) | Can add delight |
+## 2. 缓动与时长
 
-Hunt for: animations on keyboard-initiated actions, command palettes with open/close transitions (Raycast has none — correct), decorative motion on list items or hover states hit constantly. The strongest fix is often **delete the animation**.
-
-## 2. Easing & duration
-
-Decision order for easing:
-
-- Entering or exiting → **`ease-out`** (starts fast, feels responsive)
-- Moving / morphing on screen → **`ease-in-out`**
-- Hover / color change → **`ease`**
-- Constant motion (marquee, progress) → **`linear`**
-- Default → **`ease-out`**
-
-**`ease-in` on UI is always a finding** — it starts slow, delaying the exact moment the user is watching. Built-in CSS easings are too weak for deliberate motion; plans should introduce strong custom curves (as tokens, matching repo conventions):
+进出场默认 ease-out，屏内移动或变形用 ease-in-out，悬停或变色用 ease，匀速用 linear。排查 UI 的 ease-in、入场慢启动及工具栏相邻提示反复等待。首个提示出现后，相邻提示应跳过延迟与动画。
 
 ```css
---ease-out: cubic-bezier(0.23, 1, 0.32, 1);        /* strong ease-out for UI */
---ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);    /* strong ease-in-out for on-screen movement */
---ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);     /* iOS-like drawer curve */
-```
-
-Duration budgets — **default to under 300ms for UI**. Check longer durations against the size of the surface or an intentional delay:
-
-| Element | Duration |
-| --- | --- |
-| Button press feedback | 100–160ms |
-| Tooltips, small popovers | 125–200ms |
-| Dropdowns, selects | 150–250ms |
-| Modals, drawers | 200–500ms |
-| Marketing / explanatory | Can be longer |
-
-Hunt for: `ease-in` anywhere, bare `ease`/`linear` on entrances, durations > 300ms on UI elements, tooltip delay + animation on every tooltip in a toolbar (after the first, they should be instant).
-
-## 3. Physicality & origin
-
-- **Never `scale(0)`** — nothing in the real world appears from nothing. Target: `scale(0.9–0.97)` + `opacity: 0`.
-- **Popovers/dropdowns/tooltips scale from their trigger**, not center:
-  ```css
-  .popover { transform-origin: var(--transform-origin); } /* Base UI */
-  ```
-  **Modals are exempt** — they appear centered; `transform-origin: center` is correct there. Do not report it.
-- **Press feedback**: `transform: scale(0.97)` on `:active` with `transition: transform 160ms ease-out`. Keep it subtle (0.95–0.98).
-
-Hunt for: `scale(0)`, pure-fade entrances with no initial transform, `transform-origin: center` (or none) on trigger-anchored elements, pressable elements with no press feedback.
-
-## 4. Interruptibility
-
-CSS **transitions** retarget from the current state mid-animation; **keyframes** restart from zero. Anything triggered rapidly or reversible mid-motion (toasts stacking, toggles, drags, expand/collapse) must use transitions or springs.
-
-- Entry without JS: `@starting-style` (legacy fallback: a `data-mounted` attribute set in `useEffect`).
-- Gesture-driven motion should use springs — they carry velocity when interrupted.
-- Spring configs, Apple-style (recommended): `{ type: "spring", duration: 0.5, bounce: 0.2 }`. Keep bounce subtle (0.1–0.3); reserve visible bounce for drag-to-dismiss and playful moments.
-- **Asymmetric timing**: deliberate phases (press, hold, destructive confirm) animate slower; the system's response snaps. Symmetric timing on press-and-release is a finding.
-
-Hunt for: `@keyframes` on toasts/toggles/rapidly-triggered UI, gesture handlers that tween with fixed-duration keyframes, drags that ignore quick flicks or dismiss in a forbidden direction (check distance and speed along the allowed direction, use absolute distance only for two-way dismissal, and skip the speed test for nonpositive or nonfinite elapsed time), hard stops at drag boundaries instead of rising friction.
-
-## 5. Performance
-
-- **Prefer `transform` and `opacity`.** For layout changes or blur, justify the choice and measure rendering on the target device. Distinguish untested risks from frame drops.
-- **`transition: all`** animates unintended properties off-GPU — always a finding.
-- **Framer Motion `x`/`y`/`scale` shorthands are not hardware-accelerated** — they run on the main thread and drop frames under load. Target: the full transform string, `animate={{ transform: "translateX(100px)" }}`.
-- **Don't drive child transforms via a CSS variable on the parent** — it recalcs styles for all children. Set `transform` directly on the element.
-- CSS (and WAAPI) beat rAF-based JS under load — use CSS for predetermined motion, JS/springs for dynamic and gesture-driven motion.
-- Keep transition-time `filter: blur()` under 20px — heavy blur is expensive, especially in Safari.
-
-Hunt for: `transition: all`, animated layout properties, Framer Motion shorthand props on busy pages, `setProperty('--x', …)` driving child transforms, rAF loops doing what CSS could.
-
-## 6. Accessibility
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  .element { animation: fade 0.2s ease; } /* keep opacity/color, drop movement */
-}
-@media (hover: hover) and (pointer: fine) {
-  .element:hover { transform: scale(1.05); } /* touch fires false hovers on tap */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 ```
 
-Reduced motion means fewer and gentler animations, **not zero** — keep transitions that aid comprehension, remove position changes. In JS: `useReducedMotion()` and branch transform values.
+按压 100–160ms，提示与小浮层 125–200ms，下拉选择 150–250ms，模态与抽屉 200–500ms。常规 UI 优先短于 300ms。核实更长时长是否服务大面积、刻意操作或讲解。
 
-Hunt for: movement with no `prefers-reduced-motion` handling, ungated `:hover` motion, reduced-motion implementations that nuke all feedback.
+## 3. 起点与形态
 
-## 7. Cohesion & tokens
+从触发点展开菜单和提示（Base UI 可用 `transform-origin: var(--transform-origin)`），模态居中。检查 `scale(0)` 与缺乏空间关系的纯淡入。可从 0.9–0.97 倍、透明度 0 入场。按下立即反馈，如 `:active` 缩至 0.97（范围 0.95–0.98），过渡 `transform 160ms ease-out`。
 
-- Motion should match the product's personality — playful can be bouncier, a dashboard stays crisp. Mismatched personality across components is a finding.
-- Curves and durations should live as shared tokens. Five hand-typed cubic-beziers that almost match is a consolidation finding.
-- Everything-at-once group entrances where a **30–80ms stagger** belongs. Stagger is decorative — it must never block interaction.
-- A jarring crossfade that shows two overlapping states can be masked with subtle `filter: blur(2px)` during the transition.
+## 4. 中断与手势
 
-Hunt for: duplicated near-identical easings/durations, one bouncy component in a crisp app, list/grid entrances with no stagger, crossfades that visibly double-expose.
+- 快速开关、叠加通知、展开收起应从当前状态改向。检查重播关键帧导致的跳变。入场可用 `@starting-style`，旧环境可由 `useEffect` 切换 `data-mounted`。
+- 手势重定向衔接速度，越界时渐增阻力。检查反向误关与快滑无响应。关闭距离和速度沿允许方向取值，双向关闭才用绝对值。耗时非正或非有限时只查距离。
+- 弹簧示例 `{ type: "spring", duration: 0.5, bounce: 0.2 }`。反弹限动量或轻松场景，参考 0.1–0.3。按住确认可慢，释放响应要快。
 
-## 8. Missed opportunities
+## 5. 性能
 
-The additive category — places that don't animate but should:
+检查 `transition: all` 扩大过渡范围、逐帧布局、父级 CSS 变量导致的后代样式重算。优先在目标上直接设置 `transform` 和 `opacity`。繁忙时可对比 Motion 简写与 `animate={{ transform: "translateX(100px)" }}`、CSS 或 WAAPI。在目标设备测布局、绘制、合成和帧间隔，未经实测只能标风险。过渡模糊建议小于 20px，尤其注意 Safari。
 
-- State changes that teleport (content swaps, layout jumps) where a brief transition would prevent a jarring change.
-- Spatially-connected UI (a panel that appears from a trigger) with no motion explaining where it came from.
-- Rare, high-emotion moments (first-run, success, celebration) rendered with none of the delight budget they're allowed.
-- `translate` percentages (`translateY(100%)` = element's own height) and `clip-path: inset()` reveals as tools for these — no hardcoded pixel offsets.
+## 6. 无障碍
 
-Report at most a handful, grounded in actual UX seams you observed — not a wishlist.
+`prefers-reduced-motion: reduce` 或 `useReducedMotion()` 下移除大幅位移，保留有用的静态、颜色或透明度反馈（如 0.2s ease）。仅在 `@media (hover: hover) and (pointer: fine)` 内加悬停动效（如放大至 1.05）。
+
+## 7. 一致性与复用
+
+检查近似参数能否复用已有变量，仪表盘是否过度弹跳。偶用列表可错开 30–80ms，不能阻塞操作。淡化重影可试 `filter: blur(2px)`，再核实成本。
+
+## 8. 遗漏
+
+只列少量已观察到的突变、空间关系断裂或首次体验缺少反馈。可用 `translateY(100%)` 按自身高度位移，或以 `clip-path: inset()` 揭示内容，避免硬编码位移。

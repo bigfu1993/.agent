@@ -1,77 +1,38 @@
 ---
 name: game-ui-sprite-sheet-splitter
-description: 把游戏 UI 雪碧图或组件合图切分为独立透明 PNG，检查尺寸与透明度，交付裁切清单和 ZIP。
+description: 将游戏 UI 合图或雪碧图切为独立透明 PNG，校验并打包清单和 ZIP。
 ---
 
-# 游戏 UI 雪碧图拆分与 PNG 打包
+# 游戏 UI 雪碧图拆分
 
-把组件拆解阶段生成的整张雪碧图进一步切成独立透明 PNG，并打包成可下载 ZIP。不要把“生成组件清单”误当成“已经完成像素级切图”。
+核对已批准的组件拆解结果、真实源图、`contracts/` 下的 `style-contract.yaml`、`component-contract.yaml`、`asset-manifest.yaml` 和已有 `sprite-contract.yaml`。只有提示或清单时先取得原图。
 
-## 前置条件
+元素须完整、不接触、四周留白，阴影不跨件，状态顺序固定。复杂背景、粘连、遮挡或碎片分离严重时，先找完整原稿或重新生成有间距的合图。切图无法恢复遮挡像素。文字、数字、网格、水印或说明线应先重新生成无字版，或在获准编辑范围内蒙版修复底纹，检查无空洞和残影。
 
-读取：
+## 拆分
 
-- 已批准的组件拆解结果
-- `contracts/style-contract.yaml`
-- `contracts/component-contract.yaml`
-- `contracts/asset-manifest.yaml`
-- `contracts/sprite-contract.yaml`（存在时）
-
-输入雪碧图必须是实际存在的图片文件。若只有提示词或组件列表，先完成组件图生成。
-
-最终单元素 PNG 必须去掉全部文字，包括标题、按钮文案、数字标签、占位文字、水印和说明编号。文字不是组件图形的一部分。
-
-## 适用输入
-
-- 透明背景雪碧图：优先按 Alpha 通道识别。
-- 纯色或近似纯色背景：采样四周背景色并移除。
-- 同一张图上的按钮、图标、卡片、装饰、特效和角色。
-
-不适合：
-
-- 元素互相遮挡或粘连严重的完整 UI 页面。
-- 带复杂场景背景且元素没有间隔的合成图。
-- 需要恢复被遮挡像素的素材。
-
-遇到这些情况，应重新生成留有间距的组件雪碧图，而不是强行切割。
-
-## 输入雪碧图规范
-
-组件生图时优先要求：
-
-- 所有元素完整、互不接触、四周留白。
-- 统一纯色背景或透明背景。
-- 不要文字、编号、水印和说明线。
-- 阴影不要跨越到相邻组件。
-- 相似状态按固定顺序排列，但不绘制网格线。
-- 不要把一个组件拆散成多个远离的碎片。
-
-## 自动拆分
-
-下例依赖项目根目录的脚本，技能未附带该脚本。核对其参数、模式与输出位置后，在项目根替换占位符再执行。缺失时使用项目已有的等效工具，若无法完成则说明缺失的产物与验证，不得将流程描述当作交付文件。
+技能不附打包工具。核对仓库脚本、参数、模式、输入和输出路径后，从仓库根执行，替换示例占位符。缺失时用项目等效工具，否则列明未生成和待验项。
 
 ```bash
 python3 scripts/split_sprite_sheet.py <source.png> \
   --output-dir <project>/assets/sprites/<pack-id>/items \
   --zip <project>/packages/<pack-id>-png.zip \
-  --mode auto \
-  --prefix <pack-id>
+  --mode auto --prefix <pack-id>
 ```
 
-核对当前工具是否实现以下行为：
+有有效透明底时按 Alpha 检测，纯色或近纯色不透明底采样边缘。核对近邻合并、噪点过滤和安全边距。参数按脚本实际支持调整。
 
-1. 输入有透明通道时按 Alpha 检测。
-2. 输入不透明时采样边缘背景色。
-3. 合并距离较近的像素区域。
-4. 过滤过小噪点。
-5. 每个元素增加安全边距。
-6. 导出独立透明 PNG。
-7. 生成 `sprite-manifest.yaml`。
-8. 生成包含 manifest 和全部 PNG 的 ZIP。
+| 现象 | 示例参数 |
+| --- | --- |
+| 拆碎 / 粘连 | `--connect-gap 6` / `--connect-gap 0` |
+| 背景残留 / 浅色被删 | `--mode background --background-tolerance 16` / `--background-tolerance 8` |
+| 小图标被滤 / 需要留白 | `--min-area 16` / `--padding 8` |
+
+误切先调整阈值，仍失败则记录人工裁切框。重切用新目录与新 ZIP。只有脚本支持且用户指定覆盖未批准产物时可用 `--force`，不覆盖已批准包。
 
 ## 语义 mapping
 
-自动序号不能作为最终资产名。准备按检测顺序排列的 YAML：
+按检测顺序准备 YAML。脚本支持时传入 `--mapping mappings/shop-components.yaml`。
 
 ```yaml
 items:
@@ -82,105 +43,9 @@ items:
     slice: {type: 9-slice, margins: [36, 36, 28, 28]}
 ```
 
-执行时增加：
+`semantic_name` 为不含扩展名的文件名，按[组件命名规范](../game-ui-component-breakdown/references/naming-conventions.md)保留作用域和状态，静态项也写 `default`。按[切图规则](references/slice-rules.md)记录 slice。检测时可用 `<pack-id>-001.png` 等临时名。
 
-```bash
---mapping mappings/shop-components.yaml
-```
-
-`semantic_name` 对应不含 `.png` 的文件名，按[组件命名规范](../game-ui-component-breakdown/references/naming-conventions.md)保留作用域与状态。静态元素用 `default`。把组件 ID、分类、状态和 slice 写入 manifest，切图按[切图规则](references/slice-rules.md)执行。
-
-自动切割不会自动识别或修复文字。源雪碧图仍有文字时，先执行以下任一操作，再开始切割：
-
-1. 优先重新生成无文字雪碧图。
-2. 无法重生时，对文字区域做蒙版修复或内容填充，补回底板纹理。
-3. 修复后重新检查，不能只把文字裁掉而留下透明洞、色块或残影。
-
-不得把含文字的切片标记为批准。
-
-## 参数调整
-
-元素被拆得太碎：
-
-```bash
---connect-gap 6
-```
-
-多个元素被粘成一张：
-
-```bash
---connect-gap 0
-```
-
-背景残留：
-
-```bash
---mode background --background-tolerance 16
-```
-
-浅色组件被误删：
-
-```bash
---background-tolerance 8
-```
-
-小图标被过滤：
-
-```bash
---min-area 16
-```
-
-需要更多裁切留白：
-
-```bash
---padding 8
-```
-
-重新输出优先使用新版本目录和 ZIP 文件名。仅在用户已授权覆盖指定未批准产物，且确认脚本支持该参数时使用 `--force`。不得覆盖已批准包。
-
-## 项目契约
-
-将结果写入 `contracts/sprite-contract.yaml`：
-
-- 源雪碧图与源页面
-- 检测模式和阈值
-- 输出目录和 ZIP 路径
-- 单元素 ID、组件 ID、状态、路径、原图坐标、尺寸和透明状态
-- 人工检查状态
-
-在 `asset-manifest.yaml` 至少登记：
-
-- 原始雪碧图：`kind: sprite-sheet`
-- 最终压缩包：`kind: package`
-
-单元素明细由 `sprite-contract.yaml` 管理，避免大型组件包让全局 manifest 失控。
-
-## 人工验收
-
-自动切图后逐项检查：
-
-- 每个文件只包含一个完整元素。
-- 元素没有被裁断。
-- 相邻元素没有粘连。
-- 阴影、发光和半透明边缘完整。
-- 背景已透明，无白边、色边和脏点。
-- 不含标题、按钮文案、数字标签、水印或文字残影。
-- 文件名、组件 ID、状态、坐标和尺寸与 manifest 和切片契约一致。
-- ZIP 可以解压，包含全部 PNG 和 manifest。
-
-误切时先调整阈值重新生成；仍无法解决时，在 `sprite-contract.yaml` 记录人工裁切框，不要把错误结果标记为批准。
-
-## 文件命名
-
-```text
-<pack-id>-001.png
-<pack-id>-002.png
-<pack-id>-003.png
-...
-<pack-id>-png.zip
-```
-
-以上序号仅用于检测中间产物。确定组件语义后须使用语义文件名，例如：
+以上序号仅用于检测中间产物。正式文件名按以下示例核对。
 
 ```text
 shop-button-primary-default.png
@@ -189,18 +54,8 @@ shop-currency-gold-default.png
 shop-effect-crescent-glow-default.png
 ```
 
-重命名后同步更新 mapping、manifest、切片契约与资源引用，重新打包并核对 ZIP 内的文件名与状态。保留已批准版本。
+## 交付与复核
 
-## 完成定义
-
-- 原始雪碧图可追踪
-- 每个元素是独立透明 PNG
-- 自动坐标和实际尺寸已记录
-- 人工验收通过
-- `review.text_free: true`
-- ZIP 包存在且可解压
-- 最终 PNG 使用语义名称并关联 component ID
-- 项目严格校验通过
-- `quickstart.md` 记录解压和使用方式
-
-需要继续生成 Atlas 和引擎 JSON 时，调用 `game-ui-asset-pipeline`。
+1. 在 `contracts/sprite-contract.yaml` 记录源页与合图、模式阈值、输出目录、ZIP 路径、人工检查。逐项核对元素 ID、组件 ID、分类、状态、slice、路径、原图坐标、尺寸及透明状态与 `sprite-manifest.yaml` 一致。全局清单至少登记 `kind: sprite-sheet` 与 `kind: package`。
+2. 人工逐张确认单元素透明 PNG 完整，无裁断、粘连、文字残影、白边或脏点，阴影及半透明边缘完好。无字核实后才记 `review.text_free: true`，误切或带字不批准。
+3. 重命名同步 mapping、清单、契约与引用，重打包并试解压，核对全部 PNG 和清单。通过项目严格校验，在 `quickstart.md` 记录解压用法。需 Atlas 或引擎 JSON 时转 `game-ui-asset-pipeline`。

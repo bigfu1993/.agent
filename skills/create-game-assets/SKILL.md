@@ -1,138 +1,36 @@
 ---
 name: create-game-assets
-description: 规划、生成、整理和验证游戏美术素材，涵盖风格、精灵、场景、纹理与模型需求。完整的游戏界面制作流程另用 game-ui-workflow。
+description: 规划、生成与验收游戏精灵、场景、纹理、模型等美术素材。
 ---
 
-# Create Game Assets
+# 游戏美术素材
 
-Turn a game's visual intent into a consistent, engine-ready asset set. Treat image generation as
-one production tool inside a controlled pipeline, never as proof that an asset is shippable.
+完整游戏 UI 流程用 `game-ui-workflow`。本技能处理素材族、规格与验收。按任务读取相应参考，仅用当前可定位的工具与技能。
 
-## Core workflow
+## 先定样张
 
-1. **Inspect before inventing.** Find existing screenshots, concept art, sprites, models, fonts,
-   import settings, camera framing, target resolution, and naming conventions. Preserve a coherent
-   existing direction unless the user asks for a redesign.
-2. **Lock the technical frame.** Record engine, 2D/3D, camera/view, native display size, asset
-   dimensions, world scale, transparency, palette, filtering, animation frames, texture budget,
-   and target platforms. Use `assets/art-direction-brief.md` as a copyable brief.
-3. **Name the visual system.** Define shape language, silhouette priorities, value structure,
-   palette roles, materials, lighting, detail density, edge treatment, and motion character. Use
-   concrete visual properties; do not substitute a living artist's name for an art direction.
-4. **Make an asset manifest.** Copy `assets/asset-manifest.json`, then list every required asset,
-   state, variant, size, pivot, collision role, source, license, and approval status. Separate
-   production assets from disposable greybox placeholders.
-5. **Approve one visual target.** Create or select a representative hero asset or small style
-   board before producing a full set. Judge it at actual game scale and against a gameplay
-   background. If the user delegated the choice, pick the strongest viable direction and record
-   the decision instead of blocking.
-6. **Produce related assets as families.** Reuse the approved target as an edit/reference input.
-   Keep palette, view, proportions, lighting, outline, and texture density invariant. Generate
-   small coherent batches; avoid unrelated one-off prompts that drift.
-7. **Normalize deterministically.** Crop, size, anchor, slice, name, compress, and check alpha with
-   ordinary image/DCC tools. Never trust generated grids, transparency, seams, pivots, topology,
-   or dimensions without inspection. Use the bundled scripts for raster QA and contact sheets.
-8. **Import with engine-native settings.** Set filtering, mipmaps, pixels-per-unit/world scale,
-   color space, compression, sprite slicing, texture types, materials, and collision deliberately.
-   Use the available engine skill or the project’s import conventions before editing engine files.
-9. **Validate in context.** Inspect a contact sheet and the actual game at native resolution.
-   Check silhouette, scale, animation stability, seams, legibility, palette, collision fit, memory,
-   and compression artifacts. Iterate on the source asset, not only on runtime compensations.
-10. **Record provenance.** Keep the source URL/tool, license or generation note, edit history, and
-    restrictions beside the manifest. Preserve embedded provenance metadata when the pipeline can.
+1. 看现有原画、截图、精灵、模型、字体、相机、命名及导入设置。除非要求改版，沿用现有方向。用[美术简报](assets/art-direction-brief.md)明确平台、引擎、视角、原生尺寸、比例、透明、色板、帧数与纹理预算。定风格时查[视觉一致性](references/art-direction.md)。
+2. 按[清单模板](assets/asset-manifest.json)登记 ID、状态、变体、尺寸、锚点、碰撞、来源、授权与审批。占位与成品分开。按[来源核验](references/provenance.md)查原作者或供应商条款，分别核实游戏内使用和源文件再分发。保留来源、工具、编辑记录与可用元数据，授权不清不公开。
+3. 在实际背景和游戏尺寸下评估一张代表样图。用户委托选择时记录理由后推进。复用获批样张，小批量保持轮廓、视角、比例、材质、光向、线条、色彩角色和细节密度。
 
-## Choose the production path
+## 制作与导入
 
-| Need | Default path |
-|------|--------------|
-| Existing asset needs a controlled change | Edit the original/reference; state what must remain unchanged |
-| New 2D visual family | Approve seed → generate/source family → normalize → preview → import |
-| True pixel art | Use generated work as a draft; enforce grid, palette, clusters, and frames with pixel tools |
-| Tileable surface or tileset | Produce a small family; repair seams; test repeated 3×3 before approval |
-| UI art or icons | Keep text and interaction code-native; prefer SVG/vector for simple geometric symbols |
-| 3D model or material | Use concepts as reference; author/clean in a DCC; validate topology, UVs, scale, pivots, and LODs |
-| No generation/edit tool is available | Build the brief and manifest; source licensed assets or keep explicit greybox placeholders |
-| Audio asset | Use `audio-design` if available for sound and mixing. Keep source/license records either way |
+- 生图或编辑时用可用图像工具，宿主提供 `imagegen` 则先遵循该技能。提示写明用途、主体与动作、视角、视觉属性、缩小后须可辨的细节、尺寸、背景、帧数、修改项与不变量。避免用在世画家姓名替代描述，排除文字、签名、样机边框和裁断。透明底用工具原生选项。无工具时交付简报与清单，按授权找许可素材或明确标注占位。
+- 精灵、图块、背景、UI 和导入查[栅格管线](references/raster-pipeline.md)。像素画校正网格、色板、像素簇与帧。无缝图块按相邻规则做 3×3 拼接，在原尺寸、缩小视角及引擎中查缝。UI 文字与交互用原生代码，简单图标优先矢量。
+- 模型与材质查[三维管线](references/three-d-pipeline.md)，在 DCC 中核对变换、尺度、轴心、法线、拓扑、UV、材质、绑定、碰撞、LOD 和导出。声音与混音可用 `audio-design`。
+- 按项目和引擎流程处理裁切、切帧、锚点、命名、过滤、mipmap、色彩空间、压缩与碰撞。缺工具时列出未验项，不假定已完成导入。
 
-## Image-generation handoff
+## 栅格实测
 
-When a capable image generation or editing tool is installed, use it for live visual creation. If
-the workspace exposes an `imagegen` skill, read and follow it for the actual generation/edit call;
-this skill owns the game-art brief, constraints, normalization, and acceptance gates.
-
-Build prompts from these blocks:
-
-```text
-ROLE/PURPOSE: production asset for [gameplay role]
-SUBJECT: [specific object/character and action]
-VIEW: [orthographic/top-down/side/three-quarter], [camera and facing]
-ART DIRECTION: [shape language], [palette roles], [materials], [edge treatment]
-GAME-SCALE READ: [silhouette and focal details that must survive at WxH]
-TECHNICAL OUTPUT: [dimensions/aspect], [transparent or scene background], [frame/slot count]
-LOCKS: preserve [identity, proportions, palette, costume, lighting, line weight]
-EXCLUDE: text, labels, mockup frames, scenery, duplicate objects, cropped edges, signatures
-```
-
-For edits, say both what changes and what stays fixed. Ask for transparent output through the
-tool's native transparency option when available, then verify the alpha channel—prompt wording
-alone does not guarantee transparency.
-
-## Raster QA recipes
-
-仅在要求透明度时使用 `--require-alpha`。它只要求含 Alpha 且 `alpha_min < 255`，全透明空图也会通过。
+在技能目录用目标环境运行，示例素材换成项目真实路径。需 Python 3.10+ 和 Pillow 10–13（Pillow 13 需 Python 3.11+）。先查现有环境，仅获准安装后用 `scripts/requirements.txt`。
 
 ```bash
 python scripts/asset_report.py assets/player-idle.png \
   --expect-size 64x64 --require-alpha --max-colors 48 --json
-```
-
-验收预期含可见内容的精灵时，逐项检查 `--json` 的 `assets`。`problems` 须为空，`alpha_max > 0`，`content_bounds` 的右边界大于左边界、下边界大于上边界。空图拒收，字段缺失时保留待验。要求全透明底时还需 `transparent_pixels > 0`。最后检查原尺寸轮廓、边缘与实际背景效果，不能只看退出码或 `ok`。
-
-Build a nearest-neighbor contact sheet over a checkerboard:
-
-```bash
 python scripts/build_preview_sheet.py output/player/*.png \
   --out output/player-preview.png --columns 4 --cell-size 192
 ```
 
-Run script paths relative to this skill directory, or resolve the installed skill path first.
-Both scripts require Python 3.10+ and Pillow 10–13 (Pillow 13 needs Python 3.11+). 缺少依赖时，先检查项目已有环境。仅在获准安装后，使用目标环境的解释器和本技能的 `scripts/requirements.txt`。
+仅需透明度时用 `--require-alpha`，它只检查有 Alpha 且 `alpha_min < 255`，全透明空图也会通过。逐项检查 JSON 的 `assets`。预期有内容的精灵须 `problems` 为空、`alpha_max > 0`、`content_bounds` 宽高为正。要求全透明底还须 `transparent_pixels > 0`。拒收空图，缺字段待验。
 
-## Quality gates
-
-- **Cohesion:** related assets share palette roles, line/edge treatment, view, light direction,
-  scale, and detail density.
-- **Gameplay read:** silhouettes and state changes remain clear at native resolution, in motion,
-  and over real backgrounds.
-- **Technical fit:** exact size/frame count, usable alpha, stable anchors/pivots, correct color
-  space/filtering, no clipped content, no accidental labels or baked mockup chrome.
-- **Animation:** identity, volume, proportions, costume, facing, and baseline do not drift; timing
-  and anticipation read in an in-engine preview.
-- **Tiles/backgrounds:** required edges tile without seams; repetition is tolerable; parallax
-  layers have intentional depth and no baked collision cues.
-- **3D:** transforms, scale, pivot, normals, UVs, materials, topology, rig, collision proxies,
-  LODs, and runtime format are checked rather than inferred from a render.
-- **Rights:** every shipped file has recorded provenance and terms compatible with the project.
-
-Do not call an asset production-ready from a prompt result alone. Approval requires the relevant
-technical checks plus an in-engine or native-scale visual inspection.
-
-## References
-
-- For visual-system decisions and maintaining consistency, read
-  [art-direction](references/art-direction.md).
-- For sprites, animation strips, tiles, backgrounds, UI art, and engine import settings, read
-  [raster-pipeline](references/raster-pipeline.md).
-- For concept-to-mesh, textures, glTF/GLB, LOD, collision, and runtime validation, read
-  [three-d-pipeline](references/three-d-pipeline.md).
-- For licenses, generated-media records, and provenance, read
-  [provenance](references/provenance.md).
-
-## Related skills
-
-以下为可选技能。仅使用当前会话可定位的条目，缺失时沿用项目现有工具与引擎文档，并说明未覆盖的验收项。
-
-- `game-ui-ux` for layout, navigation, readability, and accessible interaction.
-- `game-feel`, `shader-programming`, and `audio-design` for presentation after the source art fits.
-- Engine import/rendering skills such as `godot-tilemap`, `unity-tilemap-2d`,
-  `pixijs-rendering`, and `threejs-gltf-loading`.
+检查预览表及原尺寸或引擎实景。核对轮廓、边缘、状态辨识、帧数、体积、朝向、基线、动作节奏、接缝、视差、内存与压缩。技术检查与视觉验收均满足后才交付，偏差先修源素材。

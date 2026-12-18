@@ -1,39 +1,13 @@
 ---
 name: godot-resources
-description: 在 Godot 4.x 中用 Resource 建模物品、属性和配置，创建、复制、保存和按需加载 .tres 或 .res 资源。玩家进度存档另行处理。
+description: 用 Godot 4 Resource 建模、复制和加载 .tres/.res 配置，不处理玩家存档。
 ---
 
-# Godot Resources (4.x)
+# Godot 4.x 数据资源
 
-Model game data as reusable, Inspector-editable `Resource` objects instead of hard-coded
-values, and load/save them as `.tres`/`.res`. Examples target **Godot 4.7**. Check the project’s actual engine version before using version-specific APIs. Related skill names below are optional. If unavailable, use existing project conventions and documentation for that version.
+先核对小版本，示例以 4.7 为准。用 `Resource` 存物品、属性、对白、敌人与关卡配置。玩家存档、节点结构和 C# 实现分别按项目流程或可用的 `save-systems`、`godot-nodes-scenes`、`godot-csharp` 处理。
 
-## When to use
-
-- Use when representing items, stats, enemy configs, dialogue lines, or level metadata as
-  data; authoring `.tres` files in the Inspector; or loading/saving custom resources.
-
-**When *not* to use:** nodes/scene structure → `godot-nodes-scenes`; saving the player's
-*runtime progress* (engine-agnostic save format/slots) → `save-systems`; the C# variant of
-this pattern → `godot-csharp`.
-
-## Core workflow
-
-1. **Subclass `Resource`** with `class_name` and `@export` fields. It now appears in the
-   "New Resource" dialog and as an `@export` type, editable in the Inspector.
-2. **Create instances as `.tres`** files in the FileSystem dock (text, diff-friendly) or
-   `.res` (binary, smaller/faster). Edit their fields in the Inspector — no code needed.
-3. **Reference resources from nodes** via `@export var data: ItemResource`, or arrays
-   `@export var loot: Array[ItemResource]`.
-4. **Load at runtime** with `preload` (constant path) or `load`/`ResourceLoader.load`
-   (variable path). Use threaded loading for large assets.
-5. **Duplicate before mutating** a shared resource at runtime, or every node using it
-   changes too (resources are shared references).
-6. **Save generated/edited resources** with `ResourceSaver.save`.
-
-## Patterns
-
-### 1. A custom data resource
+## 定义与使用
 
 ```gdscript
 # item.gd
@@ -48,74 +22,11 @@ class_name ItemResource
 @export var value: int = 0
 ```
 
-Create `sword.tres` from this class in the FileSystem dock and fill it in the Inspector.
+用 `class_name` 注册可选类型，`@export` 暴露字段。在 FileSystem 新建文本 `.tres` 或二进制 `.res`，用 Inspector 编辑并回读。节点通过 `@export var data: ItemResource` 或 `@export var loot: Array[ItemResource] = []` 引用。数据与行为分开，场景用 `PackedScene`，不序列化活动节点。用 ID 或查表打断循环引用。
 
-### 2. Consume resources from a node
+## 加载、复制与保存
 
-```gdscript
-extends Node
-@export var starting_items: Array[ItemResource] = []   # drag .tres files in the Inspector
-
-func _ready() -> void:
-    for item in starting_items:
-        print("Have: %s (x%d max)" % [item.display_name, item.max_stack])
-```
-
-### 3. Duplicate before mutating shared data
-
-```gdscript
-func give_unique_copy(template: ItemResource) -> ItemResource:
-    # true = deep: copies nested arrays/dictionaries and *embedded* sub-resources, but
-    # sub-resources saved in their own .tres stay shared. Use
-    # template.duplicate_deep(Resource.DEEP_DUPLICATE_ALL) to copy those as well.
-    var copy: ItemResource = template.duplicate(true)
-    copy.value += 5                # mutating the copy won't touch the template .tres
-    return copy
-```
-
-### 4. Save and load a resource at runtime
-
-```gdscript
-func save_config(cfg: Resource) -> void:
-    ResourceSaver.save(cfg, "user://config.tres")   # user:// = writable app data dir
-
-func load_config() -> Resource:
-    if ResourceLoader.exists("user://config.tres"):
-        return ResourceLoader.load("user://config.tres")
-    return null
-```
-
-## Pitfalls
-
-- **Resources are shared by reference.** A single `.tres` assigned to many nodes is the
-  *same* object — mutating it changes all of them (and re-saving the file). Call
-  `duplicate(true)` for per-instance state.
-- **A deep copy still changes the original's sub-resource** → `duplicate(true)` only copies
-  sub-resources embedded in the file; one saved as its own `.tres` (e.g. a shared
-  `stats.tres` inside `goblin.tres`) is still the same object. Use
-  `duplicate_deep(Resource.DEEP_DUPLICATE_ALL)` when those must be copied too.
-- **`class_name` required to instance from the editor.** Without it the class won't appear
-  in the "New Resource" dialog or as an `@export` type.
-- **`res://` is read-only in exported games.** Write runtime data to `user://`, never
-  `res://`. `ResourceSaver.save` to `res://` only works in the editor.
-- **Storing nodes in a Resource doesn't serialize them.** Resources hold data, not live
-  scene nodes. Reference scenes via `PackedScene`, not node instances.
-- **Cyclic resource references** (A holds B holds A) can fail to save/load cleanly — keep
-  data graphs acyclic or use IDs/lookups.
-- **`preload` vs `load`.** `preload` needs a constant path and loads with the script;
-  `load` accepts a variable path at runtime. Use `ResourceLoader.exists()` before `load`
-  to avoid errors on missing files.
-- **Don't put secrets in `.tres`** — they ship in plain text inside the export.
-
-## References
-
-- For threaded/background loading (`load_threaded_request`), `@tool` resources with custom
-  setup, custom `ResourceFormatLoader`/`Saver`, resource-local-to-scene, and resource UIDs,
-  read [resource-patterns](references/resource-patterns.md).
-
-## Related skills
-
-- `godot-gdscript` — `@export` annotations used to define resource fields.
-- `godot-nodes-scenes` — instancing scenes vs. sharing resource data.
-- `save-systems` — persisting runtime progress (separate from static data).
-- `unity-scriptableobjects` — the equivalent data-asset pattern in Unity.
+- 常量路径用 `preload` 随脚本加载。动态路径先用 `ResourceLoader.exists(path)`，再 `load(path)` 或 `ResourceLoader.load(path)`，核实结果与类型。
+- 同一资源通常共享引用。修改个体状态前 `template.duplicate(true)`。4.7 中此操作复制嵌套集合与内嵌子资源，独立文件子资源仍共享。需要全部复制时核对版本与资源属性，用 `template.duplicate_deep(Resource.DEEP_DUPLICATE_ALL)`，验证原件不变。
+- 导出后写运行配置用 `ResourceSaver.save(cfg, "user://config.tres")`，检查返回码与回读结果。勿依赖 `res://` 可写。`.tres` 及任何随包资源均不得存放密码、令牌、密钥等秘密。
+- 大资源优先异步加载。核对请求结果，`THREAD_LOAD_FAILED` 或 `THREAD_LOAD_INVALID_RESOURCE` 停止轮询并结束进度提示、报告错误，只有 `THREAD_LOAD_LOADED` 才取一次结果。线程加载、场景独立副本、`@tool`、自定义加载与保存、UID 或注册表查[资源示例](references/resource-patterns.md)。

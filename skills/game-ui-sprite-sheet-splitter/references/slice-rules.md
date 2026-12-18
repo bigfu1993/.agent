@@ -1,15 +1,13 @@
-# 切图方式与 9-slice 规则
+# 切图方式与 9-slice
 
-## 默认切图方式
+若目标项目维护 `config/slice-rules.yaml`，先核对实际规则。无覆盖时按下表选择。
 
-- Button、Frame、Popup、Panel、Progress：`9-slice`
-- Card、Badge、Character、NPC、Decoration、Background：`full`
-- Icon、Currency：`1:1`
-- 可重复纹理：`tile`
-
-默认值见仓库 `config/slice-rules.yaml`。
-
-## 9-slice
+| 组件 | 方式 |
+| --- | --- |
+| Button、Frame、Popup、Panel、Progress | `9-slice` |
+| Card、Badge、Character、NPC、Decoration、Background | `full` |
+| Icon、Currency | `1:1` |
+| 可重复纹理 | `tile` |
 
 ```yaml
 slice:
@@ -17,12 +15,4 @@ slice:
   margins: [left, right, top, bottom]
 ```
 
-要求：
-
-- `left + right < width`
-- `top + bottom < height`
-- 四角和描边不得进入中心拉伸区
-- 文字不能烘焙在可拉伸底板中
-- margins 必须在实际目标尺寸下人工预览
-
-内置工具只保存并校验 margins，不从像素自动推断拉伸区。自动九宫格分析属于路线图能力。
+边距非负，`left + right < width` 且 `top + bottom < height`。不得烘焙文字。按实际目标尺寸人工预览，确保四角和描边在拉伸区外。核实项目工具能否保存和校验边距，不假设会推断拉伸区。

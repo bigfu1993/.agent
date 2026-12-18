@@ -15,7 +15,7 @@
 | 浮点 ABI 冲突 | 所有对象/库的 `mcpu/mfpu/mfloat-abi` 一致，含 RTOS port |
 | Flash/RAM 溢出 | 链接区域是否正确 → map 最大对象 → 堆栈/缓冲/库占用 |
 
-按错误选择以下查询或重建操作，preset 与目录换成实际值；仅需读日志时不执行重建。构建选项查 `cube cmake --help` 中的 Build a Project 部分：
+按错误选择查询或重建，使用实际 preset 与目录。重建与可能触发试编译的配置须符合[构建入口](../SKILL.md)的授权范围。构建选项查 `cube cmake --help` 中的 Build a Project 部分。
 
 ```text
 cube cmake --build --preset debug_GCC_STM32C532CCT6 --verbose
@@ -24,8 +24,8 @@ rg -n "SysTick_Handler|PendSV_Handler|SVC_Handler|HAL_InitTick" .
 rg -n "add_executable|target_sources|target_include_directories|target_compile_definitions" CMakeLists.txt cmake generated
 ```
 
-若要用 `compile_commands.json`，在该工程支持的配置方式中打开 `CMAKE_EXPORT_COMPILE_COMMANDS=ON`，检查实际源文件命令；不要只凭 IDE 索引报错判断编译失败。
+优先读取已有 `compile_commands.json`。需生成且已获相应授权时才在工程配置中打开 `CMAKE_EXPORT_COMPILE_COMMANDS=ON`。检查实际源文件命令；不要只凭 IDE 索引报错判断编译失败。
 
 HSE 缺失尤其要恢复设备环境包含链，见[时钟资料](../../stm32c5-configure/references/clocks.md)。手动加一个随机频率宏可能让工程编译通过但导致真实时钟错误。
 
-每次修复只针对已找到的原因，重新构建受影响目标。工具链/关键宏变化后用新的构建目录验证，防止旧对象混用。成功时确认产物更新而非复用旧 ELF。
+修复后核对源文件是否纳入正确目标、引用及差异。未获构建授权时记录编译和链接待验。获准后仅重建受影响目标，工具链或关键宏变化时用新构建目录，并确认 ELF 已更新。

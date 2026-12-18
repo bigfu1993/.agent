@@ -92,6 +92,6 @@ cube arm-none-eabi-gdb --version
 
 需要 GUI 时，从 `--resolve mx` 定位到 CubeMX2 安装树，再检查同一安装树内实际 GUI 文件和版本。传统 CubeMX.exe 与 CubeMX2 后端不能互换。通常继续用 `cube mx` 操作，避免丢失由 cube 注入的 Pack 和 Bundle 环境。
 
-完成修复后验证所修复的能力：CubeMX2 用[真实后端查询](mx-session.md)，编译环境用对应工程构建；只定位程序时报告实际路径与版本即可。
+修复 CubeMX2 后用[真实后端查询](mx-session.md)。只修编译器路径时，核对当前会话解析出的实际程序路径、`--version` 与项目要求。未授权构建或明确禁编译时到此为止，标明工程未构建。获准构建时再用对应工程验证。
 
 依据：[STM32CubeCLI 文档](https://dev.st.com/stm32cube-docs/stm32cubecli/latest/en/index.html)、本机各叶子命令的 `--help`。工具升级后重新检查叶子帮助，不将此版本列表视为永久全集。

@@ -79,13 +79,14 @@ alone does not guarantee transparency.
 
 ## Raster QA recipes
 
-Inspect constraints and emit a machine-readable report. `--require-alpha` also fails an RGBA file
-whose every pixel is opaque, which is how a baked background or fake checkerboard shows up:
+仅在要求透明度时使用 `--require-alpha`。它只要求含 Alpha 且 `alpha_min < 255`，全透明空图也会通过。
 
 ```bash
 python scripts/asset_report.py assets/player-idle.png \
   --expect-size 64x64 --require-alpha --max-colors 48 --json
 ```
+
+验收预期含可见内容的精灵时，逐项检查 `--json` 的 `assets`。`problems` 须为空，`alpha_max > 0`，`content_bounds` 的右边界大于左边界、下边界大于上边界。空图拒收，字段缺失时保留待验。要求全透明底时还需 `transparent_pixels > 0`。最后检查原尺寸轮廓、边缘与实际背景效果，不能只看退出码或 `ok`。
 
 Build a nearest-neighbor contact sheet over a checkerboard:
 

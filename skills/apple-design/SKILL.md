@@ -114,7 +114,7 @@ Example: element at `y=50`, target `y=150` (100px to go), finger moving 50px/s �
 
 > "Take a small input and make a big output."
 
-Don't snap to the nearest boundary from the *release point*. Use velocity to **project the resting position** — exactly like scroll deceleration — then snap to the target nearest that projected point. This is what makes a flick feel like it throws the element.
+Don't snap to the nearest boundary from the *release point*. For two or more allowed snap points, use velocity to **project the resting position** — exactly like scroll deceleration — then snap to the target nearest that projected point. This is what makes a flick feel like it throws the element.
 
 Apple's exact projection function (from the *Designing Fluid Interfaces* sample code):
 
@@ -269,12 +269,12 @@ Tactical rules that serve these:
 | --- | --- | --- |
 | Default UI spring | Critically damped, no overshoot | `damping 1.0`, `response 0.3–0.4` |
 | Momentum / flick spring | Under-damped, slight bounce | `damping ~0.8`, `response 0.3–0.4` |
-| Gesture → spring velocity | Hand off release velocity | `gestureVelocity / (target − current)` if normalized |
+| Gesture → spring velocity | Hand off release velocity | Normalize by remaining distance only when nonzero (§5) |
 | Flick landing point | Project momentum | `current + (v/1000)·d/(1−d)`, `d ≈ 0.998` |
 | Interrupt cleanly | Start from presentation (live) value | read the on-screen transform |
 | Avoid reversal "brick wall" | Carry velocity through re-target | spring that blends velocity |
 | Reversible transition | Mirror the easing curve | inverse cubic-bézier |
-| Decide reverse vs. commit | Use velocity **sign**, not position | at release |
+| Read release direction | Velocity sign gives instantaneous direction only | Choose the nearest allowed snap point to the projected endpoint (§6) |
 | 1:1 drag | Pointer Events + capture | respect the grab offset |
 | Feedback | On pointer-down, continuous | never only at the end |
 | Boundary | Rubber-band, don't hard-stop | progressive resistance |

@@ -88,7 +88,7 @@ items:
 --mapping mappings/shop-components.yaml
 ```
 
-工具会用 `semantic_name` 作为 PNG 文件名，并把组件 ID、分类、状态与 slice 写入 manifest。命名和切图方式分别遵循组件技能的语义命名规范与[切图规则](references/slice-rules.md)。
+`semantic_name` 对应不含 `.png` 的文件名，按[组件命名规范](../game-ui-component-breakdown/references/naming-conventions.md)保留作用域与状态。静态元素用 `default`。把组件 ID、分类、状态和 slice 写入 manifest，切图按[切图规则](references/slice-rules.md)执行。
 
 自动切割不会自动识别或修复文字。源雪碧图仍有文字时，先执行以下任一操作，再开始切割：
 
@@ -145,7 +145,7 @@ items:
 - 源雪碧图与源页面
 - 检测模式和阈值
 - 输出目录和 ZIP 路径
-- 单元素 ID、路径、原图坐标、尺寸和透明状态
+- 单元素 ID、组件 ID、状态、路径、原图坐标、尺寸和透明状态
 - 人工检查状态
 
 在 `asset-manifest.yaml` 至少登记：
@@ -165,7 +165,7 @@ items:
 - 阴影、发光和半透明边缘完整。
 - 背景已透明，无白边、色边和脏点。
 - 不含标题、按钮文案、数字标签、水印或文字残影。
-- 文件名、坐标和尺寸与 manifest 一致。
+- 文件名、组件 ID、状态、坐标和尺寸与 manifest 和切片契约一致。
 - ZIP 可以解压，包含全部 PNG 和 manifest。
 
 误切时先调整阈值重新生成；仍无法解决时，在 `sprite-contract.yaml` 记录人工裁切框，不要把错误结果标记为批准。
@@ -183,13 +183,13 @@ items:
 以上序号仅用于检测中间产物。确定组件语义后须使用语义文件名，例如：
 
 ```text
-button-primary-default.png
-nav-home-selected.png
-currency-gold.png
-effect-crescent-glow.png
+shop-button-primary-default.png
+shop-nav-home-selected.png
+shop-currency-gold-default.png
+shop-effect-crescent-glow-default.png
 ```
 
-重命名后同步更新 manifest，不能只改文件名。
+重命名后同步更新 mapping、manifest、切片契约与资源引用，重新打包并核对 ZIP 内的文件名与状态。保留已批准版本。
 
 ## 完成定义
 

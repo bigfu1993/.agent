@@ -25,7 +25,7 @@
 
 | 现象 | 下一步 |
 | --- | --- |
-| Host 不认识 --adapter-dirs | 核对实际二进制 help；当前源码重新构建至新路径，不把 plugins/ 传给 --adapter-dir |
+| Host 不认识 --adapter-dirs | 核对二进制 help，优先复用兼容版本。缺失时仅获准构建才可重建到新路径，否则说明启动受阻。不把 plugins/ 传给 --adapter-dir |
 | 前端能打开，但无设备 | 依次检查原生安装/启用、SDK 准备、admission、scan 回执、实例挂载与流；不先改 UI 假数据 |
 | SDK pending/preparing | 观察同一准备任务/进程与日志；冷启动解包可能较慢，超过提示阈值不代表崩溃，不反复重启 |
 | SDK failed | 定位入口、平台、执行位、供应商依赖、当前用户目录/权限；修复后用「重试准备」，不要删 SDK 缓存/标定盲试 |

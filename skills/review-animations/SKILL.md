@@ -95,12 +95,13 @@ Group remaining commentary by impact tier, highest first. Omit empty tiers.
 5. **Origin, physicality & cohesion** — wrong origin, mismatched personality, jarring crossfades.
 6. **Accessibility** — reduced-motion and pointer/hover gating.
 
-Close with an explicit decision:
+Use the first applicable outcome.
 
 - **Block** — any feel-breaking regression, animation on a keyboard/high-frequency action, `scale(0)`/`ease-in` on UI, or a measured rendering regression with a verified fix.
-- **Approve** — no feel-breaking regressions, no obvious motion that should be deleted, durations and easing within bounds, interruptibility handled where needed, reduced-motion respected.
+- **待核实** — 没有已证实的阻断项，但仍缺必要证据时，列出缺口与复验动作，暂缓通过或阻断。单帧只能核对静态表现。时序、流畅度和可中断性须看实际交互或覆盖相应操作的动态证据。
+- **Approve** — all applicable checks verified, no feel-breaking regressions, no obvious motion that should be deleted, durations and easing within bounds, interruptibility handled where needed, reduced-motion respected.
 
-Be specific and cite `file:line`. When a value is needed (a curve, a duration, a spring config), pull the exact one from [STANDARDS.md](STANDARDS.md) rather than approximating.
+Cite `file:line` for code, a region for screenshots or a timestamp for recordings. When a value is needed (a curve, a duration, a spring config), pull the exact one from [STANDARDS.md](STANDARDS.md) rather than approximating.
 
 ## Guidelines
 

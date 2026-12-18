@@ -47,6 +47,6 @@ F20/F60/F80 的 registry 型号使用精确 `f20/f60/f80`；历史 Solution.targ
 
 ## 私有依赖
 
-npm 项目使用 `.npmrc` 中 `https://repository.yimu.info/repository/npm-group/`，`pnpm install --frozen-lockfile`。本地前端联调按该仓显式 build:dev 脚本选择源码，不将 package/lock 改成 link 以便启动。
+预检只核对 npm 项目的 `.npmrc` 与锁文件。获准安装时使用 `https://repository.yimu.info/repository/npm-group/` 和 `pnpm install --frozen-lockfile`。本地前端联调按该仓显式 build:dev 脚本选择源码，不将 package/lock 改成 link 以便启动。
 
 Go 下载在进程环境中设置 `GOPROXY=https://repository.yimu.info/repository/go-group/`、`GONOPROXY=none`；保留现有精准的私有前缀及公共 sumdb 校验，不用 `go env -w` 改全局。已下载缓存不证明源当前可达。私有认证通过已有凭据机制提供，不写进命令、Skill 或日志。

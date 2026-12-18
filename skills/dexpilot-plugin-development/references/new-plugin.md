@@ -2,7 +2,7 @@
 
 ## 最小可交付范围
 
-先做「真实宿主上下文 + 一个已确认的状态资源 + 公共 UI + 生产构建 + 前端组件制品」。没有高频流就不加 Worker；没有控制契约就保持 commands 为空。只读页面也能成为合格插件。
+首版源码接通真实宿主上下文、一个已确认的状态资源和公共 UI，提供构建与打包命令。仅按明确要求执行生产构建或生成前端组件制品。没有高频流就不加 Worker；没有控制契约就保持 commands 为空。只读页面也能成为合格插件。
 
 1. 确认目标目录是否已存在、Git 边界与工作区规约。用户要求创建新插件可建立该插件工程；不顺带拆出其他共享依赖或初始化远端。
 2. 确认身份和宿主支持的 Adapter。参考 [assets/plugin.example.yaml](../assets/plugin.example.yaml)，替换示例身份，选择已获支持的 states；示例不是新设备注册结果。
@@ -62,4 +62,4 @@ export default defineConfig({
 - `createDexPilotPluginClient` 等真实方法见 [sdk-api.md](sdk-api.md)；不要自行发 `dxp:*` 消息模拟宿主权限。
 - 普通浏览器没有宿主握手；独立预览使用显式 mock host，页面标记「模拟」。mock 代码从生产入口排除，不自动回退为虚假成功。
 
-首个版本应有可执行的 `test`、`build`、`build:dev`、`pack:modules`、`publish:artifacts --dry-run` 命令；暂缺宿主或签名环境时交付本地制品及明确待验证项。
+首个版本应有可执行的 `test`、`build`、`build:dev`、`pack:modules`、`publish:artifacts --dry-run` 命令；只交源码时列出未执行项。已要求制品但暂缺宿主或签名环境时，仅交付可核实的本地产物，标明验证缺口。

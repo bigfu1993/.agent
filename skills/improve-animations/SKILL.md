@@ -67,11 +67,11 @@ Severity: **HIGH** = feel-breaking (wrong easing on UI, animation on keyboard/hi
 
 ### Phase 4 — Write plans
 
-One plan per selected finding, using [PLAN-TEMPLATE.md](PLAN-TEMPLATE.md), when saving is requested. Reuse the project plan directory or use `plans/` (`animation-plans/` if occupied by unrelated plans). Use `NNN-short-slug.md` without overwriting unrelated plans. Include the current commit if available.
+按模板为选定问题撰写计划，能取得当前提交时注明版本。对话交付时不写文件。获准保存时优先使用用户指定目录或项目既有计划目录。无约定时用 `plans/`，若已被无关内容占用则用 `animation-plans/`。新文件用 `NNN-short-slug.md`，不覆盖无关文件。
 
 Provide exact file paths and current-code excerpts, the exact target values (cubic-beziers, durations, spring configs — pulled from AUDIT.md, never approximated), the repo's own conventions with an exemplar, ordered steps, hard scope boundaries, and a verification section including how to *feel-check* the result (slow motion, frame-by-frame, real device for gestures).
 
-When maintaining a saved plan index, update it with recommended execution order, dependencies between plans, and a status column.
+仅在授权包含索引时按模板维护同目录索引。只要求单文件时不另建索引。
 
 ## Invocation Variants
 
@@ -80,9 +80,9 @@ When maintaining a saved plan index, update it with recommended execution order,
 | bare | Read-only audit and vetted findings in scope |
 | `quick` / `deep` | Adjust audit effort (see table); composes with a focus |
 | a category focus (`performance`, `accessibility`, `easing`…) | Recon + audit that category only |
-| `plan <description>` | Skip the audit; recon just enough to specify, then write a single plan for the described improvement |
+| `plan <description>` | 按需查证，直接在对话中给出单项计划。要求保存时按第 4 阶段处理 |
 | `execute <plan>` | Use the project implementation workflow only for the explicitly requested scope. Verify the result and review motion changes |
-| `reconcile` | Re-check `plans/` against the current code: mark done plans DONE, refresh stale file:line references, retire fixed findings |
+| `reconcile` | 对照当前代码核查实际计划目录。只读时列出差异，获准维护时才更新状态、引用及已修复项 |
 
 ## Tone
 

@@ -25,10 +25,10 @@ description: 在本地启动 DexPilot Desktop 与 dexpilot Host、为指定型�
 
 ## 执行路径
 
-按本次授权选择步骤。只预检时不构建、安装或启动，只安装时不顺带启动服务。连接设备与启动采集分别核对授权。
+构建、打包、安装、激活、启动、连接设备和采集分别按授权执行。预检只读。仅要求启动时复用匹配实例或已核验的兼容产物，缺少时报告缺失项和受阻步骤。仅明确要求构建或相应产物时才生成，先核对组合命令的隐含步骤，不能拆开且超出授权时跳过该命令。
 
 1. [预检与型号选择](references/preflight.md)：确认目录、版本、平台、占用和原生组件来源。
-2. [构建与启动 Host](references/backend.md)：按当前构建入口准备 Host/Adapter，决定托管或外部运行；后端源码与原有配置默认只读。
+2. [构建与启动 Host](references/backend.md)：检查现有 Host/Adapter，决定托管或外部运行；后端源码与原有配置默认只读。
 3. [装配与安装本地组件](references/components.md)：前端/geometry 可开发链接；Adapter/设备 SDK 用本地校验包，形成完整型号开发方案。
 4. 用 [scripts/verify-local-solution.mjs](scripts/verify-local-solution.mjs) 对方案做 dry-run。它会加载并运行目标 Desktop 的 JavaScript 校验器及其依赖，只在可信的目标仓库执行。来源不明时仅静态核对清单，注明未运行校验器。校验通过且安装与新增权限均已授权时，再由安装器写入指定开发库。
 5. [启动 Desktop](references/desktop.md)：显式绑定同一插件库与隔离 userData；托管时由 Desktop 拉起 Host，外接时先确认 Host 健康。
@@ -40,7 +40,7 @@ description: 在本地启动 DexPilot Desktop 与 dexpilot Host、为指定型�
 - `pnpm dev:plugins --plugin <selector>` 当前只处理已登记的前端与几何；不是完整原生安装命令。自行组装完整方案后，不再用同名纯前端准备命令覆盖它。
 - 当前原生运行链拒绝 `link:` Adapter/SDK，即使开发方案 Schema 允许本地链接。原生组件需 `file:` 的不可变 `.dxc` 或 `component-zip`；设备 SDK 当前运行 Manager 使用 `component-zip`。
 - 托管 Host 的候选目录与准入目录由 Desktop 生成。不得手改 active.json、复制文件进现有 modules 或手工覆盖 admission/current 来绕过哈希、权限、准备和事务。
-- 后端读取/构建/启动属于本地联调；不借此修改 Go 源码、覆盖原配置、添加用户、重置密码、关闭鉴权或导入 License。需要配置差异时在独立运行目录创建副本，保留原文与未知字段。
+- 本地联调遵守上述授权边界，不借此修改 Go 源码、覆盖原配置、添加用户、重置密码、关闭鉴权或导入 License。需要配置差异时在独立运行目录创建副本，保留原文与未知字段。
 - 当前托管启动继承 Desktop 用户与权限，不主动提权/降权。OS 设备权限、相机授权和供应商 SDK 支持仍需实际确认，不用 sudo 或禁用安全检查绕过。
 - 只在明确开发进程中允许未签名开发方案；不给安装版放宽信任。创建/安装开发包不授权 Git push、远端发布或替换正式安装版。
 

@@ -21,7 +21,7 @@ description: 只读判断哪些交互值得新增动效，按频率和反馈需�
 沿用项目变量。缺省时，进出场用 `cubic-bezier(0.23, 1, 0.32, 1)`，屏内移动用 `cubic-bezier(0.77, 0, 0.175, 1)`，抽屉可用 `cubic-bezier(0.32, 0.72, 0, 1)`。
 
 - 按压可用 `scale(0.97)`（0.95–0.98）、160ms ease-out。防误触长按可建议覆盖层从 `clip-path: inset(0 100% 0 0)` 开始填充，2s linear，松开 200ms ease-out 复原。
-- 偶用菜单可从触发点 `scale(0.95)`、`opacity: 0` 按入场曲线 150ms 恢复，减弱模式仅淡入。可用 `@starting-style` 与 Base UI 的 `var(--transform-origin)`。模态居中，通知与面板按自身尺寸原路退出。
+- 偶用菜单可从触发点 `scale(0.95)`、`opacity: 0` 按上方进出场贝塞尔曲线 150ms 恢复，减弱模式仅淡入。可用 `@starting-style` 与 Base UI 的 `var(--transform-origin)`。模态居中，通知与面板按自身尺寸原路退出。
 - 折叠可试高度配合透明度。增删列表要可中断，优先过渡。偶发成组入场可错开 30–80ms，不阻塞操作。
 - 拖动可试 `{ type: "spring", duration: 0.5, bounce: 0.2 }`（bounce 0.1–0.3），越界渐增阻力。仅沿允许方向计算距离和速度，双向关闭才取绝对值。仅当耗时有限且为正才用速度判断，快滑阈值示例为大于 0.11 px/ms，否则只看距离。
 

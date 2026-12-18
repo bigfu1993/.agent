@@ -8,6 +8,7 @@ from pathlib import Path
 QUEUE_HEADING = "## 交付顺序"
 TASK = re.compile(r"^- \[([ xX])\][ \t]+(\S.*)$")
 SECTION = re.compile(r"^#{1,2}[ \t]+")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 
 
 def single_line(value):
@@ -41,17 +42,38 @@ def create_card(path, title, goal, items):
         card.write(content)
 
 
+def visible_lines(lines):
+    """识别卡片中的块级注释和代码围栏，避免把示例标题和任务当成正文。"""
+    fence = ""
+    comment = False
+    for line in lines:
+        if comment:
+            comment = "-->" not in line
+            continue
+        marker = FENCE.match(line)
+        if fence:
+            # 结束标记须同类、至少与起始标记等长，且没有语言标识等后缀。
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ""
+        elif marker and (marker[1][0] == "~" or "`" not in marker[2]):
+            fence = marker[1]
+        elif line.lstrip().startswith("<!--"):
+            comment = "-->" not in line
+        else:
+            yield line
+    if fence or comment:
+        raise ValueError("代码围栏或注释未闭合，请核实任务卡")
+
+
 def report_next_item(path):
     """只读取任务队列。依赖未满足的事项由执行者先标记为阻塞。"""
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    try:
-        start = next(index for index, line in enumerate(lines) if line.rstrip() == QUEUE_HEADING)
-    except StopIteration:
-        raise ValueError(f"找不到「{QUEUE_HEADING[3:]}」小节") from None
+    lines = visible_lines(path.read_text(encoding="utf-8-sig").splitlines())
+    if not any(line.rstrip() == QUEUE_HEADING for line in lines):
+        raise ValueError(f"找不到「{QUEUE_HEADING[3:]}」小节")
 
     blocked = []
     checked = 0
-    for line in lines[start + 1:]:
+    for line in lines:
         if SECTION.match(line):
             break
         task = TASK.match(line)

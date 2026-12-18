@@ -1,6 +1,6 @@
 ---
 name: frontend-development
-description: 设计或实现 Web 页面、组件、路由、状态与响应式交互，含原型转代码。
+description: 设计或实现 Web 页面、组件、路由和交互，含原型转代码与状态归属变更。
 ---
 
 # 前端设计与实现

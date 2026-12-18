@@ -6,7 +6,7 @@ license: MIT
 
 # STM32C5 工程
 
-从 `.ioc2`、设备头、启动文件、链接脚本和构建参数确认[完整型号与封装](../stm32c5-env/references/c5-basics.md)，不凭目录名猜测。型号未明时先询问，同时继续只读检查。
+从 `.ioc2`、设备头、启动文件、向量表、链接脚本和构建参数确认[完整型号与封装](../stm32c5-env/references/c5-basics.md)，不凭目录名猜测。型号未明时先询问，同时继续只读检查。
 
 - [新建](references/create.md) 默认 CubeMX2、HAL2、CMake/Ninja/GCC、裸机。仅按需添加外设或 RTOS。
 - [接手或导入例程](references/existing-and-examples.md) 保留工具链、布局和 RTOS API，除非要求迁移。仅识别时报告工程事实，不改文件。

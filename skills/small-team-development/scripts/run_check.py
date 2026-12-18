@@ -1,4 +1,4 @@
-"""运行一条项目验收命令并按需追加 JSONL 证据。"""
+"""记录命令执行状态。passed 仅表示命令正常退出，断言与跳过数以项目报告为准。"""
 
 import argparse
 from datetime import datetime, timezone
@@ -12,8 +12,8 @@ from time import monotonic
 
 
 STATUS_LABELS = {
-    "passed": "通过",
-    "failed": "失败",
+    "passed": "命令执行成功",
+    "failed": "命令执行失败",
     "not_started": "未启动",
     "interrupted": "中断",
 }
@@ -51,7 +51,7 @@ def run_command(command: list[str], cwd: Path) -> int:
 def main() -> int:
     """按原参数启动前台命令，保留实际退出状态和可复查的执行摘要。"""
     parser = argparse.ArgumentParser(
-        description="运行一条验收命令。证据文件的相对路径以调用位置为基准。",
+        description=f"{__doc__}证据文件的相对路径以调用位置为基准。",
         usage="%(prog)s --label TEXT [--cwd PATH] [--evidence FILE] -- COMMAND [ARGS...]",
         allow_abbrev=False,
     )
@@ -117,7 +117,7 @@ def main() -> int:
                 if evidence.write(line) != len(line):
                     raise OSError("证据记录未完整写入")
         except (OSError, UnicodeError) as error:
-            print(f"验收证据写入失败。命令状态{STATUS_LABELS[status]}，退出码 {exit_code}。{error}", file=sys.stderr)
+            print(f"验收证据写入失败。{STATUS_LABELS[status]}，退出码 {exit_code}。{error}", file=sys.stderr)
             return exit_code or 1
 
     print(f"{options.label}｜{STATUS_LABELS[status]}｜退出码 {exit_code}｜{duration:.3f} 秒", file=sys.stderr)

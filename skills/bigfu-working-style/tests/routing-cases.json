@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "targets": {"W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline"},
+  "targets": {"W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports"},
   "cases": [
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
     {"target": "W02", "prompt": "批量归档按钮已经上线，只复现手机点击无响应。", "stage": "now", "scope": "只读复现"},
@@ -19,6 +19,22 @@
     {"target": "G08", "prompt": "Unity 编辑器原生 SpriteAtlas 已有，只改导入参数。", "stage": "skip", "scope": "原生工程"},
     {"target": "G08", "prompt": "先拆一张道具合图，待切片获批后再打 Atlas。", "stage": "later", "scope": "先拆分并等待批准"},
     {"target": "G08", "prompt": "切片已经批准，导出 Unity JSON，不制作原生资源。", "stage": "now", "scope": "只交清单"},
-    {"target": "G08", "prompt": "只有一张合图，提取图案语义并直接做 Godot 原生场景。", "stage": "skip", "scope": "核实语义，原生场景另办"}
+    {"target": "G08", "prompt": "只有一张合图，提取图案语义并直接做 Godot 原生场景。", "stage": "skip", "scope": "核实语义，原生场景另办"},
+    {"target": "W02", "prompt": "合并同一网页组件中重复的弹窗状态，行为与归属不变。", "stage": "now", "scope": "按开发约束去重并回归原交互"},
+    {"target": "W02", "prompt": "把网页弹窗状态从单个组件迁到全局 Provider，行为不变。", "stage": "later", "scope": "先按前端开发流程迁移归属，再验收各入口"},
+    {"target": "W03", "prompt": "只挑这份中文故障复盘里的病句，保留原稿。", "stage": "now", "scope": "仅列原句、问题与改法"},
+    {"target": "W03", "prompt": "依据故障日志为技术组撰写中文复盘。", "stage": "later", "scope": "内容与排版稳定后审校，保留证据强度"},
+    {"target": "D11", "prompt": "只评审订单取消接口的权限设计，别动代码。", "stage": "skip", "scope": "按工程约束核对角色与状态，不启动开发"},
+    {"target": "D11", "prompt": "修复订单取消接口允许非买家越权操作的问题。", "stage": "now", "scope": "按项目权限契约复现，补合法与拒绝用例"},
+    {"target": "D11", "prompt": "支持订单取消后异步退款，到账前应显示退款中。", "stage": "now", "scope": "区分取消、受理与到账，核对各写入方并验证未到账和重复通知"},
+    {"target": "D11", "prompt": "只评估把库存扣减从订单模块迁到库存模块的风险。", "stage": "skip", "scope": "按工程约束评估写入归属、依赖与兼容，不迁移"},
+    {"target": "D11", "prompt": "将库存扣减迁到库存模块，保持下单接口兼容。", "stage": "now", "scope": "核实唯一写入方、依赖方向、重复扣减防护和回退路径"},
+    {"target": "D11", "prompt": "先只评估库存迁移方案，等我确认后再改代码。", "stage": "later", "scope": "先评审，获确认才进入实现与回归"},
+    {"target": "D12", "prompt": "按原任务卡逐项核对订单阶段能否收口。", "stage": "now", "scope": "复核验收证据、缺口和阻塞"},
+    {"target": "D12", "prompt": "先修复订单刷新丢失，再按任务卡做阶段收口。", "stage": "later", "scope": "先修复和验证，随后核对阶段目标"},
+    {"target": "D12", "prompt": "将这次订单漏测写成给研发组的复盘稿，不做阶段验收。", "stage": "skip", "scope": "写技术复盘稿，不核对收口格式"},
+    {"target": "W05", "prompt": "按现有证据写一份订单漏测技术复盘。", "stage": "now", "scope": "区分现象、原因与缺失证据"},
+    {"target": "W05", "prompt": "先按任务卡验收订单阶段，结束后再写技术复盘稿。", "stage": "later", "scope": "验收后据实成稿，不预设通过"},
+    {"target": "W05", "prompt": "只按任务卡判断订单阶段能否收口，不写复盘稿。", "stage": "skip", "scope": "仅阶段核验"}
   ]
 }

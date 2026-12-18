@@ -1,6 +1,6 @@
 ---
 name: frontend-validation-optimization
-description: 验收已有 Web 界面、复现故障、对照截图或保持行为的重构。
+description: Web 验收、故障复现、截图对照及保持行为与状态归属的重构。
 ---
 
 # 前端验证与优化

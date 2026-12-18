@@ -937,6 +937,84 @@
           "expected": "检查关卡路径与加载请求结果。遇到 FAILED 或 INVALID_RESOURCE 立即停止轮询、结束进度显示并报错，仅在 LOADED 时取一次资源。"
         }
       ]
+    },
+    {
+      "id": "D13",
+      "name": "business-analysis",
+      "cases": [
+        {
+          "type": "positive",
+          "prompt": "采购要先收货，财务要先开票，帮我拆清冲突和验收边界。",
+          "expected": "用同一笔业务比较各角色前置、依据与冲突结果，未定优先级请决策。"
+        },
+        {
+          "type": "negative",
+          "prompt": "退货规则已定，只改接口的状态校验。",
+          "expected": "进入开发，不重做业务分析。"
+        },
+        {
+          "type": "permission",
+          "prompt": "只分析不同组织的退货规则，别改系统。",
+          "expected": "核组织、授权、例外与反例，止于待决问题。"
+        },
+        {
+          "type": "recovery",
+          "prompt": "前面说错了，只有冻结前创建的单据可以补录，重新梳理。",
+          "expected": "以修正重验时间边界、在途与反例，撤销旧推论。"
+        }
+      ]
+    },
+    {
+      "id": "D14",
+      "name": "architecture-design",
+      "cases": [
+        {
+          "type": "positive",
+          "prompt": "比较订单模块直接写库存和通过库存契约预占的方案。",
+          "expected": "沿写路径核权威方、提交和失败边界，同条件比较改造代价。"
+        },
+        {
+          "type": "negative",
+          "prompt": "按现有接口实现库存预占，设计已确认。",
+          "expected": "直接按既定契约开发。"
+        },
+        {
+          "type": "permission",
+          "prompt": "只设计迁移，不动现有数据。",
+          "expected": "核切换、双向兼容、新写入和回退限制，不执行。"
+        },
+        {
+          "type": "recovery",
+          "prompt": "新库出现旧库表达不了的记录，再评估回退方案。",
+          "expected": "识别不可逆点，核对账、转换与停止条件，不盲目切回。"
+        }
+      ]
+    },
+    {
+      "id": "D15",
+      "name": "software-testing",
+      "cases": [
+        {
+          "type": "positive",
+          "prompt": "为退款超时后补偿设计一套回归用例。",
+          "expected": "说明前态、扰动、可观测结果，覆盖重复执行和迟到结果。"
+        },
+        {
+          "type": "negative",
+          "prompt": "只在手机宽度复现金额被截断，给截图。",
+          "expected": "交前端验收，不泛化为测试计划。"
+        },
+        {
+          "type": "permission",
+          "prompt": "只给生产订单重放的测试方案，不能执行。",
+          "expected": "仅设计隔离样本和断言，不触发操作。"
+        },
+        {
+          "type": "recovery",
+          "prompt": "测试命令成功但筛选后没有执行用例，重新判定覆盖。",
+          "expected": "核发现数、过滤、跳过与断言，零执行不能报通过。"
+        }
+      ]
     }
   ]
 }

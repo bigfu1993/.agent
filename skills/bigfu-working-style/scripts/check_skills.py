@@ -230,12 +230,15 @@ def main():
     output = parser.add_mutually_exclusive_group()
     output.add_argument("--summary", action="store_true", help="无告警通过时仅汇总差量数量")
     output.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
+    parser.add_argument("--seen", nargs="*", metavar="HASH", help="选段时显示指纹，省略仍在上下文且指纹相同的段落")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--sections", nargs="+", help="只读小团队工程编号或复杂变更标题，不运行检查")
     source.add_argument("--session", choices=("last", "current"), help="从标准输入的 Codex JSONL 汇总最近完成轮或当前轮")
     source.add_argument("--completed", type=int, nargs="+", metavar="N", help="比较同一会话中选定的已完成轮，按旧到新给序号，1 为最新")
     source.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
     args = parser.parse_args()
+    if args.seen is not None and not args.sections:
+        parser.error("--seen 需与 --sections 同用")
     if args.sections:
         if (args.also or args.baseline != BASELINE or args.routes or args.tokens
                 or args.budget or args.vocab or args.details or args.summary):
@@ -243,10 +246,11 @@ def main():
         try:
             team = args.root.expanduser() / "small-team-development"
             pieces = token_budget.guide_sections(team, args.sections)
+            result = token_budget.render_sections(pieces, args.seen)
         except (OSError, ValueError) as exc:
             print(f"选读失败 {exc}", file=sys.stderr)
             return 1
-        print("\n\n".join(piece.rstrip() for piece in pieces))
+        print(result)
         return 0
     report = dict(skills=0, aliases=0, links=0, cases=0, errors=[])
     if yaml is None:

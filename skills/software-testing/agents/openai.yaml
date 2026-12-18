@@ -1,0 +1,3 @@
+interface:
+  display_name: "软件测试"
+  short_description: "为软件行为设计用例、执行获准的回归并核对断言和证据缺口"

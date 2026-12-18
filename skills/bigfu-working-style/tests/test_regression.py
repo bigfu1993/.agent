@@ -95,6 +95,69 @@ class SessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             budget.session_metrics([log[i] for i in (0, 1, 3, 4, 6)], "last", len)
 
+    def test_each_request_counts_including_cached_input_across_compaction(self):
+        log = [self.event("task_started", turn_id="a"), self.record("a", "x", 5, 5),
+               self.record("a", "y", 7, 12), '{"type":"compacted"}',
+               self.record("a", "z", 1, 13), self.event("task_complete", turn_id="a")]
+        result = budget.session_metrics(log, "last", len)
+        self.assertEqual(result["total"], 143)
+        self.assertEqual(result["mean_input"], 43.33)
+        self.assertEqual((result["peak_input"], result["peak_request"]), (70, 2))
+        self.assertEqual(result["segments"], [
+            dict(requests=2, first=50, last=70, input=120, output=12),
+            dict(requests=1, first=10, last=10, input=10, output=1)])
+        summary = budget.compare_completed(log + self.sample("b", 2), [2, 1], len, True)
+        self.assertNotIn("segments", summary["turns"][0])
+        self.assertEqual(summary["delta"]["total"], -121)
+        self.assertEqual(summary["turns"][0]["mean_input"], 43.33)
+
+    def test_no_imaginary_requests_for_empty_compactions_or_old_snapshots(self):
+        log = self.sample("b", 2)
+        log.insert(1, '{"type":"compacted"}')
+        log.insert(1, '{"type":"compacted"}')
+        log.insert(-1, '{"type":"compacted"}')
+        item = budget.session_metrics(log, "last", len)
+        self.assertEqual(item["compactions"], 3)
+        self.assertEqual(len(item["segments"]), 1)
+        self.assertEqual(item["peak_request"], 1)
+        tick = lambda n: self.event("token_count", info=dict(total_token_usage=self.usage(n)))
+        old = [tick(2), log[0], tick(4), log[-1]]
+        item = budget.session_metrics(old, "last", len)
+        self.assertEqual(item["total"], 22)
+        self.assertNotIn("mean_input", item)
+
+    def test_incremental_read_only_skips_matching_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            refs = Path(tmp) / "small-team-development/references"
+            refs.mkdir(parents=True)
+            doc = refs / "engineering.md"
+            def select(*labels):
+                return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
+                    "--root", tmp, *labels], capture_output=True, text=True, timeout=10)
+            doc.write_text("## 1. A\nfirst\n\n## 2. B\nsecond\n")
+            first = select("--sections", "1", "--seen")
+            self.assertEqual(first.returncode, 0, first.stderr)
+            receipt = first.stdout.splitlines()[0].split()
+            self.assertEqual(receipt[0], "--seen")
+            second = select("--sections", "1", "2", *receipt)
+            self.assertEqual(second.returncode, 0)
+            self.assertNotIn("first", second.stdout)
+            self.assertIn("second", second.stdout)
+            both = second.stdout.splitlines()[0].split()
+            same = select("--sections", "2", "1", *both)
+            self.assertEqual(len(same.stdout.splitlines()), 1)
+            doc.write_text("## 1. A\nrevised\n\n## 2. B\nsecond\n")
+            revised = select("--sections", "1", "2", *both)
+            self.assertIn("revised", revised.stdout)
+            self.assertNotIn("second", revised.stdout)
+            self.assertIn("second", select("--sections", "2").stdout)
+            for args in [("--seen",), ("--sections", "1", "--seen", "invalid"),
+                         ("--sections", "1", "3", *both)]:
+                result = select(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(result.stdout)
+
+
     def test_selected_completed_only(self):
         log = self.sample("a", 10) + self.sample("b", 99)
         log += self.sample("aborted", 77)[:-1] + [self.event("turn_aborted")]
@@ -164,7 +227,9 @@ class BudgetTests(unittest.TestCase):
         sources = {folder.name: folder for folder in HERE.parent.iterdir() if folder.is_dir()}
         for name, length in (("team-async", 6), ("team-migration", 8), ("web-state", 10), ("resume-team", 5),
                              ("team-batch", 8), ("team-history", 9), ("team-approval", 9),
-                             ("team-consistency", 8), ("team-evolution", 8)):
+                             ("team-consistency", 8), ("team-evolution", 8),
+                             ("review-business", 2), ("review-architecture", 2),
+                             ("delivery-test", 5), ("resume-compact", 2)):
             events = budget.reading_events(name, sources)
             self.assertEqual(len(events), length, name)
             expected = budget.trace_metrics(events, len)
@@ -192,7 +257,7 @@ class BudgetTests(unittest.TestCase):
         log = base + start + outputs + totals(190, 55, 12) * 2 + end
         log += event("task_started", turn_id="b") + totals(245, 75, 17)
         last = budget.session_metrics(StringIO(log), "last", len)
-        self.assertEqual(last, dict(input=90, cached=15, uncached=75, output=2, complete=True,
+        self.assertEqual(last, dict(total=92, input=90, cached=15, uncached=75, output=2, complete=True,
                                     calls=2, text_estimate=8, repeated_estimate=3, uncounted=1,
                                     largest=[(2, 5), (1, 3)]))
         active = budget.session_metrics(StringIO(log), "current", len)

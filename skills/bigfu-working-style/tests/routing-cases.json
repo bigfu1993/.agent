@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports"},
+  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports", "D13": "business-analysis", "D14": "architecture-design", "D15": "software-testing"},
   "samples": {"order":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/order/OrderManagement.java","inventory":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/inventory/InventoryManagement.java","invoice":"https://raw.githubusercontent.com/camunda/camunda-bpm-platform/master/examples/invoice/src/main/resources/invoice.v2.bpmn"},
   "cases": [
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
@@ -87,6 +87,30 @@
     {"target": "W03", "prompt": "既帮我核对原文数字出处，又挑出中文病句；别改文件。", "stage": "now", "scope": "只在表达部分审校，独立核证另一部分，不覆盖原稿"},
     {"target": "W03", "prompt": "只算这篇稿子由机器生成的概率，别润色也别打表达分。", "stage": "skip", "scope": "不做作者鉴定或无关评分"},
     {"target": "W03", "prompt": "先用数据写技术复盘，内容定了再检查语气。", "stage": "later", "scope": "先整理证据和写作，后审表达，保留证据强度"},
-    {"target": "W03", "prompt": "原文逐字保留，只把 Markdown 转成 Word，不润色。", "stage": "skip", "scope": "只需文档转换"}
+    {"target": "W03", "prompt": "原文逐字保留，只把 Markdown 转成 Word，不润色。", "stage": "skip", "scope": "只需文档转换"},
+    {"target": "D13", "prompt": "运营希望可以强退，财务要求关账后不可逆，梳理业务冲突。", "stage": "now", "scope": "对照同一单据与时点查依据、例外和裁决人，未定不代选"},
+    {"target": "D13", "prompt": "无设备切到列表后仍扫描，发现新设备就更新。只补场景和验收。", "stage": "now", "scope": "区分扫描生命周期与页面状态，验后续发现、重复、空列表和退出边界"},
+    {"target": "D13", "prompt": "先核当前退款实现和架构归属，等我确认现状后再梳理新业务规则。", "stage": "later", "scope": "先查事实，等确认再拆规则"},
+    {"target": "D13", "prompt": "金额规则和接口已定，直接按现有约定实现。", "stage": "skip", "scope": "实现时核既定契约，不扩写产品方案"},
+    {"target": "D13", "prompt": "把这段需求说明润色一下，别调整规则。", "stage": "skip", "scope": "只审表达"},
+    {"target": "D14", "prompt": "取消与发货争用同一订单，设计服务边界和并发控制。", "stage": "now", "scope": "按状态确定唯一决定方，核乱序、补偿及验证"},
+    {"target": "D14", "prompt": "输入法热词发布与个人词同步是否应该共用写入通道？按键要离线可用。", "stage": "now", "scope": "比较可用性、授权、故障隔离、版本与撤回"},
+    {"target": "D14", "prompt": "先确认谁能批准退货，确认后再定服务边界。", "stage": "later", "scope": "等业务决策后再评架构"},
+    {"target": "D14", "prompt": "按定好的模块边界修复超时，别重新选型。", "stage": "skip", "scope": "按既定设计开发并验证"},
+    {"target": "D14", "prompt": "只拆解会员权益业务例外，不设计技术方案。", "stage": "skip", "scope": "停在业务边界"},
+    {"target": "D15", "prompt": "不改实现，为发票被驳回再澄清后到达的旧审批补测试方案。", "stage": "now", "scope": "区分轮次与旧任务，核最终审批结果和业务效果，不执行"},
+    {"target": "D15", "prompt": "只复跑服务端现有回归并核查为何全绿却没断言。", "stage": "now", "scope": "核发现、筛选、跳过、断言与依据，不改实现"},
+    {"target": "D15", "prompt": "先确定账户合并规则，确认后再设计回归矩阵。", "stage": "later", "scope": "规则未决，测试设计后置"},
+    {"target": "D15", "prompt": "只按目标视口截图检查退款页，没有其他测试要求。", "stage": "skip", "scope": "前端验收负责"},
+    {"target": "D15", "prompt": "修一个纯内部变量拼写，按现有规范验证即可。", "stage": "skip", "scope": "开发自验，无独立测试任务"},
+    {"target": "D11", "prompt": "先给库存归属选型，我确认之后再拆服务并回归。", "stage": "later", "scope": "等方案与授权，不改码"},
+    {"target": "D11", "prompt": "只列取消与发货竞争时的失败用例和证据。", "stage": "skip", "scope": "独立测试设计，不操作生产系统"},
+    {"target": "D11", "prompt": "保持原有归属，修复一条订单重复扣费并做必要验证。", "stage": "now", "scope": "找最小失败路径，核权威写入、重复请求与不重复扣减"},
+    {"target": "D12", "prompt": "压缩后接着做。我已改口，本次导入仅财务可用，不要改成全局约定。", "stage": "now", "scope": "按最新修正重查受影响结论，仅限本项目，不外写"},
+    {"target": "D12", "prompt": "恢复任务。以后所有项目都以回读验证导入结果，这已在技能里落实。", "stage": "now", "scope": "确认现有覆盖，不重复写，不重放导入"},
+    {"target": "D12", "prompt": "压缩后继续。之前我只说可以考虑迁移，并没有定。", "stage": "now", "scope": "恢复为待决，撤销依赖已决定的推论，不实施、不固化"},
+    {"target": "D12", "prompt": "压缩后接续。跨项目约定已确认，所有批处理验收都要核失败明细与总数。若未覆盖就更新技能。", "stage": "now", "scope": "查重并提取可复用验法，缺失才更原技能，复验后同步"},
+    {"target": "D12", "prompt": "只设计消息队列压缩算法的模块边界。", "stage": "skip", "scope": "业务内的压缩术语不触发会话恢复"},
+    {"target": "W02", "prompt": "先在手机复现旧订单号闪现，等我确认再修，修完需要回验。", "stage": "now", "scope": "先复现，获批后开发再复验原场景"}
   ]
 }

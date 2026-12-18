@@ -27,17 +27,15 @@
 
 ## Skill 使用映射
 
-- 以宿主列出的技能名、路径和能力为准。个人入口 `~/.codex/skills/<目录>/SKILL.md`。`skills/` 相对全局配置目录。同名先核来源，尊重用户指定和项目专属入口，个人副本优先本宿主同步目录。系统与插件不固化版本、根目录代号或清单。
-- 按当前动作选技能并说明顺序。完整读选中入口，引用按需选段，已有且未变不重读。审计不执行业务。边界不明先查描述，遵守显式限制。缺技能、工具或依赖说明影响，等价替代或标未验，公开依据不足按联网规则核实。
-- 续接、收口、进度与规则治理用 `bigfu-working-style`。案例、技术复盘、优化总结、汇报稿与数据演讲用 `write-case-study-reports`。中文审校、润色与表达评分用 `humanizer-zh`（目录 `Humanizer-zh`），不鉴定作者。混合任务按职责拆分。Markdown 转 Word 用 `convert-markdown-to-docx`。
-
+- 依宿主实际能力。个人入口 `~/.codex/skills/<目录>/SKILL.md`，`skills/` 相对配置根。同名核来源，遵用户指定与项目入口，个人优先本宿主同步目录。不固化系统与插件版本、根代号和清单。
+- 按动作选用并说明顺序。入口读全，引用选段，未变复用。审计不执行业务。先查边界，遵守显式限制。缺技能、工具或依赖说明影响，等价替代或标未验。公开依据不足按联网规则核实。
+- 续接、收口、进度与规则治理用 `bigfu-working-style`。案例、技术复盘、优化总结、汇报稿与数据演讲用 `write-case-study-reports`。中文稿定稿前审校、润色与表达评分用 `humanizer-zh`（目录 `Humanizer-zh`），不鉴定作者。混合任务按职责拆分。Markdown 转 Word 用 `convert-markdown-to-docx`。
 - 游戏 UI 跨阶段用 `game-ui-workflow`，单项只用对应技能。合图先拆分，获批切片转 Atlas 或引擎 JSON 用 `game-ui-asset-pipeline`。`pick-ui-library` 和 `review-animations` 仅显式调用。指定 CellCog 才用 `*-cellcog`。设备开发按平台、型号及具体动作选择 `stm32c5-*` 或 `dexpilot-*`，诊断、构建、安装、烧录分别核实授权。
 
 ## 开发规范
 
-- 按交付选用，勿串读。软件业务拆解与规则冲突用 `business-analysis`，架构、技术选型与接口评审用 `architecture-design`，要求系统新增行为、修复或重构先用 `small-team-development`，独立测试设计、执行与覆盖审查用 `software-testing`。实现目标含并发或跨模块仍属开发，常规自验随开发。页面专项按下条。纯评审按需查[工程约束](skills/small-team-development/references/engineering.md)第 2、3、7 节，不实施。待确认的后续阶段先不加载。
-- 从真实调用做最小完整变更。原型保留状态与权限。规则冲突先澄清，移动先查反向引用，冲突或依赖倒置先说明方案。
-
+- 业务拆解用 `business-analysis`，找同类产品或竞品对照用 `competitor-analysis`，架构设计与接口评审用 `architecture-design`，功能实现、修复、重构先用 `small-team-development`，独立测试用 `software-testing`。仅类比不调研，纯评审不实施，待确认阶段不预载。
+- 多套基准未定先分列结论，不猜主版本。开发核目标、反例和写入方，规则或选型未明再补分析，已定直接做并自验。选读[工程约束](skills/small-team-development/references/engineering.md)。原型保留状态与权限，规则冲突先澄清，移动先查反向引用，冲突或依赖倒置先说明方案。
 - Web 页面、组件、布局、交互、状态归属变更或原型转代码用 `frontend-development`，实现后用 `frontend-validation-optimization` 验收。明确先复现、截图、查响应式或保持行为与归属去重，先用后者。按需核文案、容器、同名透传、浮层、间距、对齐、栅格与复合控件。1:1 还原按目标视口对照，有可见差异不得称完成。
 
 ### 验证规则

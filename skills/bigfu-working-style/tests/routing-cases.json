@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports", "D13": "business-analysis", "D14": "architecture-design", "D15": "software-testing"},
+  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports", "D13": "business-analysis", "D14": "architecture-design", "D15": "software-testing", "D16": "competitor-analysis"},
   "samples": {"order":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/order/OrderManagement.java","inventory":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/inventory/InventoryManagement.java","invoice":"https://raw.githubusercontent.com/camunda/camunda-bpm-platform/master/examples/invoice/src/main/resources/invoice.v2.bpmn"},
   "cases": [
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
@@ -111,6 +111,24 @@
     {"target": "D12", "prompt": "压缩后继续。之前我只说可以考虑迁移，并没有定。", "stage": "now", "scope": "恢复为待决，撤销依赖已决定的推论，不实施、不固化"},
     {"target": "D12", "prompt": "压缩后接续。跨项目约定已确认，所有批处理验收都要核失败明细与总数。若未覆盖就更新技能。", "stage": "now", "scope": "查重并提取可复用验法，缺失才更原技能，复验后同步"},
     {"target": "D12", "prompt": "只设计消息队列压缩算法的模块边界。", "stage": "skip", "scope": "业务内的压缩术语不触发会话恢复"},
-    {"target": "W02", "prompt": "先在手机复现旧订单号闪现，等我确认再修，修完需要回验。", "stage": "now", "scope": "先复现，获批后开发再复验原场景"}
+    {"target": "W02", "prompt": "先在手机复现旧订单号闪现，等我确认再修，修完需要回验。", "stage": "now", "scope": "先复现，获批后开发再复验原场景"},
+    {"target": "D16", "prompt": "我在想一个小团队交接工具，先找几个同类产品，看看哪些场景值得解决。", "stage": "now", "scope": "按用户任务比较替代方案，提取假设和可验证需求，不擅自立项"},
+    {"target": "D16", "prompt": "对比两个共享任务工具谁能指定多个负责人，只用给的截图，不联网。", "stage": "now", "scope": "区分协作者和负责人，按截图限定结论，未见操作不判没有"},
+    {"target": "D16", "prompt": "同一款产品的免费版和专业版介绍矛盾，核对竞品功能边界。", "stage": "now", "scope": "核平台、版本、来源时效和套餐差异，证据不足保留未知"},
+    {"target": "D16", "prompt": "先梳理护士交班的目标，等我确认用户后再找同类工具。", "stage": "later", "scope": "先做本地业务分析，确认后再搜竞品"},
+    {"target": "D16", "prompt": "梳理我们的审批模块职责，我批准后再比较市面上的替代品。", "stage": "later", "scope": "先画边界，未批准不调研"},
+    {"target": "D16", "prompt": "像手机 Wi-Fi 列表那样不断刷新，直接实现，不做调研。", "stage": "skip", "scope": "类比仅约束体验，不发起调研"},
+    {"target": "D16", "prompt": "为摄影团队比较模块化单体和微服务的可维护性。", "stage": "skip", "scope": "架构选型无产品对标"},
+    {"target": "D16", "prompt": "只润色这份竞品分析报告，保留观点，不做事实核查。", "stage": "skip", "scope": "按交付做文稿审校"},
+    {"target": "D16", "prompt": "我有个排班软件的点子，先拆核心场景，只分析我的现有流程。", "stage": "skip", "scope": "无外部参照需求，只做业务拆解"},
+    {"target": "D13", "prompt": "新会员入会满一月免单，帮我补齐月底、退款和跨时区的业务细节。", "stage": "now", "scope": "找反例与依据，区分明确目标和未决时点，附推荐"},
+    {"target": "D13", "prompt": "直接做订单强退，但关账后不允许改账，运营仍要原路退，规则没定。", "stage": "now", "scope": "先核权责与冲突，相关实现待裁决，其他部分按授权推进"},
+    {"target": "D11", "prompt": "直接做订单强退，但关账后不允许改账，运营仍要原路退，规则没定。", "stage": "now", "scope": "按开发入口查行为，遇到冲突展开业务分析，禁止猜定规则"},
+    {"target": "D14", "prompt": "要实现多仓调拨，目前两边都改库存，先定谁写以及失败如何恢复。", "stage": "now", "scope": "先比较共享裁决与分段补偿，定义写入和失败边界"},
+    {"target": "D14", "prompt": "已有单一写入方和批准的接口契约，照方案修复重复消息。", "stage": "skip", "scope": "不重做架构选型，验证消费去重与结果回读"},
+    {"target": "D15", "prompt": "先按已定方案修复，再单独做兼容性和失败恢复回归。", "stage": "later", "scope": "开发自验后执行独立回归"},
+    {"target": "D15", "prompt": "页面提示成功，但账本里可能是两笔。只给能抓住重复记账的验收用例。", "stage": "now", "scope": "按业务标识核明细、次数和允许副作用，方案不运行"},
+    {"target": "D11", "prompt": "新增上传大文件失败后继续上传的能力，已有分段协议。", "stage": "now", "scope": "核续传身份、进度和写入方，复用既有协议，反证重放和过期"},
+    {"target": "D11", "prompt": "想把导入简化成一步，先拆用户任务和例外，暂时不设计或写代码。", "stage": "skip", "scope": "先业务分析，未授权不实施"}
   ]
 }

@@ -208,6 +208,46 @@ def check_routes(path, ids):
     return len(cases)
 
 
+def compare_blind(rubric, grades):
+    """汇总版本隐藏的成对答卷的独立判分。严格配对，不能以缺题或漏项掩盖退步。"""
+    dimensions = ("must", "insight", "delivery")
+    counters = ("assumptions", "questions")
+    if (not isinstance(rubric, dict) or not rubric or not isinstance(grades, dict)
+            or rubric.keys() != grades.keys()):
+        raise ValueError("题集为空或与冻结的题号不符")
+    totals = {side: dict.fromkeys(dimensions + counters, 0) for side in ("a", "b")}
+    possible = dict.fromkeys(dimensions, 0)
+    only = {"a": [], "b": []}
+    for key, labels in rubric.items():
+        if (not isinstance(key, str) or not re.fullmatch(r"[A-Z][0-9]{1,6}", key)
+                or not isinstance(labels, list) or not labels or any(k not in dimensions for k in labels)):
+            raise ValueError("题号或判据分类无效")
+        pair = grades[key]
+        if not isinstance(pair, dict) or pair.keys() != totals.keys():
+            raise ValueError("每题必须有两份匿名判分")
+        for side, item in pair.items():
+            if not isinstance(item, dict) or set(item) != {"checks", *counters}:
+                raise ValueError("盲评分字段不符")
+            checks = item["checks"]
+            if (not isinstance(checks, list) or len(checks) != len(labels)
+                    or any(type(n) is not int or n not in (0, 1) for n in checks)):
+                raise ValueError("每个判据须逐项给出整数 0 或 1")
+            for name in counters:
+                if type(item[name]) is not int or item[name] < 0:
+                    raise ValueError("假设和提问数须为非负整数")
+                totals[side][name] += item[name]
+        for i, dimension in enumerate(labels):
+            possible[dimension] += 1
+            a, b = (pair[side]["checks"][i] for side in ("a", "b"))
+            totals["a"][dimension] += a
+            totals["b"][dimension] += b
+            if a != b:
+                only["a" if a else "b"].append(f"{key}.{i + 1}")
+    return dict(cases=len(rubric), possible=possible, **totals,
+                a_only=only["a"], b_only=only["b"])
+
+
+
 def summarize(report):
     """只折叠通过且没有告警的数字差量，保留诊断和实测计数。"""
     if report["errors"] or report.get("warnings") or "tokens" not in report:
@@ -235,14 +275,29 @@ def main():
     source.add_argument("--sections", nargs="+", help="只读小团队工程编号或复杂变更标题，不运行检查")
     source.add_argument("--session", choices=("last", "current"), help="从标准输入的 Codex JSONL 汇总最近完成轮或当前轮")
     source.add_argument("--completed", type=int, nargs="+", metavar="N", help="比较同一会话中选定的已完成轮，按旧到新给序号，1 为最新")
+    source.add_argument("--blind-scores", type=Path, metavar="RUBRIC", help="按冻结分类汇总标准输入中的匿名成对评分")
     source.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
     args = parser.parse_args()
     if args.seen is not None and not args.sections:
         parser.error("--seen 需与 --sections 同用")
-    if args.sections:
+    if args.sections or args.blind_scores:
         if (args.also or args.baseline != BASELINE or args.routes or args.tokens
                 or args.budget or args.vocab or args.details or args.summary):
-            parser.error("--sections 只能与 --root 同用")
+            parser.error("选段或盲评不能与其他检查合并")
+    if args.blind_scores:
+        if sys.stdin.isatty():
+            parser.error("盲评分请从标准输入提供")
+        try:
+            with args.blind_scores.expanduser().open(encoding="utf-8") as source_file:
+                rules = json.load(source_file, object_pairs_hook=token_budget.unique_fields)
+            grades = json.load(sys.stdin, object_pairs_hook=token_budget.unique_fields)
+            result = compare_blind(rules, grades)
+        except (OSError, ValueError, RecursionError):
+            print("盲评失败，请核对题号、分类及两份完整判分", file=sys.stderr)
+            return 1
+        print(json.dumps(result, separators=(",", ":")))
+        return 0
+    if args.sections:
         try:
             team = args.root.expanduser() / "small-team-development"
             pieces = token_budget.guide_sections(team, args.sections)

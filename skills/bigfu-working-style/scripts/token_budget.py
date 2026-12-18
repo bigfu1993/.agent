@@ -94,6 +94,8 @@ def make_counter(path):
 TEAM_PATHS = {
     "team-internal": ("136",),
     "team-business": ("1236",),
+    "team-intent": ("1236", "场景补全"),
+    "team-choice": ("1236", "方案取舍"),
     "team-async": ("1236", "时序与不变量"),
     "team-migration": ("12367", "时序与不变量", "边界与切换"),
     "team-batch": ("12367", "时序与不变量", "授权与批次"),
@@ -106,7 +108,7 @@ TEAM_PATHS = {
 REVIEWS = {"review-business": ("business-analysis", "2"),
            "review-architecture": ("architecture-design", "3")}
 FLOWS = tuple(k for k in TEAM_PATHS if k not in ("team-internal", "team-business")) + (
-    "web-state", "resume-team", *REVIEWS, "delivery-test", "resume-compact")
+    "web-state", "resume-team", *REVIEWS, "delivery-test", "resume-compact", "competitor-requirements")
 
 
 def section(text, heading, stop=None):
@@ -177,6 +179,10 @@ def reading_events(name, sources):
         staged.append({"kind": "entry" if filename == "SKILL.md" else "reference", "text": value})
 
     team = "small-team-development"
+    if name == "competitor-requirements":
+        add("competitor-analysis")
+        add("business-analysis")
+        return staged
     if name == "resume-compact":
         add("bigfu-working-style")
         add("bigfu-working-style", "references/recovery.md")
@@ -189,6 +195,11 @@ def reading_events(name, sources):
     if name == "resume-team":
         add("bigfu-working-style")
     add(team)
+    # 开发中只为当前未决问题补一次专业入口，工程选段不重复计算。
+    if name == "team-intent":
+        add("business-analysis")
+    elif name == "team-choice":
+        add("architecture-design")
     recipe = {"resume-team": "team-internal", "delivery-test": "team-internal",
               "web-state": "team-async"}.get(name, name)
     numbers, *branches = TEAM_PATHS[recipe]

@@ -102,7 +102,11 @@ TEAM_PATHS = {
     "team-consistency": ("12367", "时序与不变量", "跨系统一致性"),
     "team-evolution": ("12367", "边界与切换", "领域模型演进"),
 }
-FLOWS = tuple(k for k in TEAM_PATHS if k not in ("team-internal", "team-business")) + ("web-state", "resume-team")
+# 分别计量纯评审、开发后独立测试和压缩恢复，普通改动不预加载这些技能。
+REVIEWS = {"review-business": ("business-analysis", "2"),
+           "review-architecture": ("architecture-design", "3")}
+FLOWS = tuple(k for k in TEAM_PATHS if k not in ("team-internal", "team-business")) + (
+    "web-state", "resume-team", *REVIEWS, "delivery-test", "resume-compact")
 
 
 def section(text, heading, stop=None):
@@ -145,6 +149,21 @@ def guide_sections(folder, labels):
     return pieces
 
 
+def render_sections(pieces, seen=None):
+    """默认原样选读。显式传入仍在上下文内的段落指纹时仅输出变化。"""
+    blocks = [piece.rstrip() for piece in pieces]
+    if seen is None:
+        return "\n\n".join(blocks)
+    if any(not re.fullmatch("[0-9a-f]{16}", key) for key in seen):
+        raise ValueError("段落指纹应为 16 位小写十六进制")
+    known = set(seen)
+    keys = [sha256(text.encode()).hexdigest()[:16] for text in blocks]
+    # 仅返回本次选中段落的指纹。不能将过去所有已读段落无限带入后续任务。
+    header = "--seen " + " ".join(keys)
+    missing = [text for key, text in zip(keys, blocks) if key not in known]
+    return header + ("\n" + "\n\n".join(missing) if missing else "")
+
+
 def reading_events(name, sources):
     """固定场景只定义一次。实测输入另由调用者提供，按所需阶段独立比对。"""
     if name not in ("team-internal", "team-business", *FLOWS):
@@ -158,13 +177,25 @@ def reading_events(name, sources):
         staged.append({"kind": "entry" if filename == "SKILL.md" else "reference", "text": value})
 
     team = "small-team-development"
+    if name == "resume-compact":
+        add("bigfu-working-style")
+        add("bigfu-working-style", "references/recovery.md")
+        return staged
+    if name in REVIEWS:
+        skill, number = REVIEWS[name]
+        add(skill)
+        add(team, "references/engineering.md", guide_sections(sources[team], [number])[0])
+        return staged
     if name == "resume-team":
         add("bigfu-working-style")
     add(team)
-    recipe = {"resume-team": "team-internal", "web-state": "team-async"}.get(name, name)
+    recipe = {"resume-team": "team-internal", "delivery-test": "team-internal",
+              "web-state": "team-async"}.get(name, name)
     numbers, *branches = TEAM_PATHS[recipe]
     for text in guide_sections(sources[team], [*numbers, *branches]):
         staged.append(dict(kind="reference", text=text))
+    if name == "delivery-test":
+        add("software-testing")
     if name == "web-state":
         dev, verify = "frontend-development", "frontend-validation-optimization"
         add(dev)
@@ -297,6 +328,22 @@ def usage_totals(data):
     return values
 
 
+def add_request(active, delta):
+    """按日志顺序统计压缩事件之间的请求。无请求的区间不虚构读数。"""
+    inputs, _, outputs = delta
+    segments = active["segments"]
+    if active["segment_index"] != active["compactions"]:
+        segments.append(dict(requests=0, first=inputs, last=inputs, input=0, output=0))
+        active["segment_index"] = active["compactions"]
+    part = segments[-1]
+    part["requests"] += 1
+    part["input"] += inputs
+    part["output"] += outputs
+    part["last"] = inputs
+    if inputs > active["peak_input"]:
+        active.update(peak_input=inputs, peak_request=len(active["responses"]))
+
+
 def collect_turns(stream, keep):
     """只读标准输入，保留所选窗口的轮次和工具输出，不收集消息正文。"""
     totals = active = None
@@ -339,11 +386,13 @@ def collect_turns(stream, keep):
             active["usage"] = tuple(a + b for a, b in zip(active["usage"], delta))
             if active["usage"] != usage_totals(p.get("turn_token_usage")):
                 raise ValueError("请求合计与轮次累计用量不符")
+            add_request(active, delta)
         elif kind == "task_started":
             if not isinstance(p.get("turn_id"), str) or not p["turn_id"]:
                 raise ValueError("缺少轮次标识")
             active = dict(turn=p["turn_id"], start=totals, end=None, calls=[],
-                          compactions=0, responses=set(), usage=(0, 0, 0))
+                          compactions=0, responses=set(), usage=(0, 0, 0),
+                          segments=[], segment_index=-1, peak_input=-1, peak_request=0)
         elif kind == "token_count" and p.get("info") is not None:
             now = usage_totals(p["info"].get("total_token_usage") if isinstance(p["info"], dict) else None)
             if totals and any(b < a for a, b in zip(totals, now)):
@@ -372,7 +421,10 @@ def turn_metrics(target, complete, count):
             observed = (b - a for a, b in zip(target["start"], target["end"]))
             if any(n > amount for n, amount in zip(observed, target["usage"])):
                 raise ValueError("逐次记录少于快照用量，检查是否缺少末次请求")
-        meta.update(requests=len(target["responses"]), compactions=target["compactions"])
+        requests = len(target["responses"])
+        meta.update(requests=requests, compactions=target["compactions"],
+                    mean_input=round(inputs / requests, 2), peak_input=target["peak_input"],
+                    peak_request=target["peak_request"], segments=target["segments"])
     elif target["start"] and target["end"] and not target["compactions"]:
         inputs, cached, outputs = (b - a for a, b in zip(target["start"], target["end"]))
     else:
@@ -398,7 +450,8 @@ def turn_metrics(target, complete, count):
                 repeated += size
             seen.add(digest)
         costs.append((index, cost))
-    return dict(complete=complete, **meta, input=inputs, cached=cached, uncached=inputs - cached,
+    return dict(complete=complete, **meta, total=inputs + outputs, input=inputs,
+                cached=cached, uncached=inputs - cached,
                 output=outputs, calls=len(costs), text_estimate=sum(v for _, v in costs),
                 repeated_estimate=repeated, uncounted=uncounted,
                 largest=heapq.nlargest(3, costs, key=lambda item: item[1]))
@@ -426,9 +479,9 @@ def compare_completed(stream, offsets, count, summary=False):
     for offset in offsets:
         item = turn_metrics(finished[-offset], True, count)
         if summary:
-            for key in ("complete", "largest"):
-                item.pop(key)
-        rows.append(dict(offset=offset, total=item["input"] + item["output"], **item))
+            for key in ("complete", "largest", "segments"):
+                item.pop(key, None)
+        rows.append(dict(offset=offset, **item))
     if len({"requests" in row for row in rows}) != 1:
         raise ValueError("逐次记录和旧快照不能混合比较")
     keys = ("input", "cached", "uncached", "output", "total", "text_estimate")
@@ -449,7 +502,10 @@ def check_budget(args, sources, descriptions, report, stream):
     if args.details:
         report["tokens"]["current"] = actual
     if args.session:
-        report["tokens"]["session"] = session_metrics(stream, args.session, count)
+        item = session_metrics(stream, args.session, count)
+        if args.summary:
+            item.pop("segments", None)
+        report["tokens"]["session"] = item
     if args.completed:
         report["tokens"]["comparison"] = compare_completed(stream, args.completed, count, args.summary)
     if args.trace:

@@ -1,0 +1,3 @@
+interface:
+  display_name: "软件架构设计"
+  short_description: "比较软件技术方案、模块依赖、数据归属、迁移与回退边界"

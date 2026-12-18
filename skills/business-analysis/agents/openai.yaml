@@ -1,0 +1,3 @@
+interface:
+  display_name: "软件业务分析"
+  short_description: "拆解软件需求、角色冲突、业务优先级与可验收的行为边界"

@@ -6,9 +6,9 @@ license: MIT
 
 # STM32C5 环境
 
-仅限 [C5](references/c5-basics.md) 的 CubeMX2、HAL2/LL，不套用 F1 的传统 CubeMX 或 `.ioc`。
+限 [C5](references/c5-basics.md) CubeMX2、HAL2/LL，排除 F1 和传统 `.ioc`。
 
-1. 核对工程改动与完整订货号。有工程时按[工具与依赖](references/tools.md)运行[只读诊断](scripts/inspect_environment.py)，再核实生效路径、版本与 Pack。优先复用，获准才按锁补缺。
-2. 只修编译器路径时按[平台差异](references/platforms.md)仅改当前会话 PATH，复核路径与版本即停，不配置、不构建。只查版本不追加设备查询。验收 CubeMX2 后端用[实际型号查询](references/mx-session.md)，不能只看帮助。
+1. 核对订货号和工程改动。按[工具与依赖](references/tools.md)做[只读预检](scripts/inspect_environment.py)，批查用 `--summary`。复用已有工具，核实生效路径、版本与 Pack，获准才按锁补缺。
+2. 只修路径按[平台](references/platforms.md)改会话 PATH，复核程序与版本即停，不配置或构建。查版本不查设备。验 CubeMX2 后端须用[真实型号](references/mx-session.md)。
 
-报告路径、版本、Pack 状态和已验命令，区分工具、配置、构建与板测。按授权转[新建](../stm32c5-project/SKILL.md)或[构建](../stm32c5-build/SKILL.md)。
+分列已验命令、工具、配置、构建与板测。按授权转[新建](../stm32c5-project/SKILL.md)或[构建](../stm32c5-build/SKILL.md)。

@@ -92,6 +92,37 @@ class EnvironmentTests(unittest.TestCase):
         self.check("--require-ioc2", error="缺少 .ioc2")
         self.check("--preset", "gcc", error="gcc")
 
+    def test_summary_matches_full_diagnostics(self):
+        self.bundle("installed", "3.29.0")
+        self.pack()
+        presets = [{"name": "base", "hidden": True}, {"name": "other"}, {"name": "debug",
+                    "cacheVariables": {"TOOLCHAIN_FILE": "GCC.cmake"}}]
+        (self.project / "CMakePresets.json").write_text(json.dumps({
+            "version": 4, "include": ["other.json"], "configurePresets": presets}))
+        args = ["--require-tool", "cmake", "--preset", "debug", "--pack", "ARM::CMSIS@5.9.0",
+                "--bundle", "cmake@3.29.0"]
+        full = self.check(*args)
+        summary = self.check(*args, "--summary")
+        for key in ("ok", "host", "errors", "unknown", "missing", "requirements"):
+            self.assertEqual(summary[key], full[key])
+        self.assertEqual(summary["counts"], dict(files=1, presets=3, bundles=1))
+        self.assertEqual(summary["toolCounts"]["cmake"], 1)
+        self.assertEqual(summary["verifiedPacks"], ["ARM::CMSIS@5.9.0"])
+        self.assertEqual(summary["requestedPresets"], [full["presets"][-1]])
+        self.assertNotIn(str(self.root), str(summary))
+
+    def test_summary_keeps_all_errors(self):
+        args = ["--require-ioc2", "--require-tool", "missing", "--preset", "absent"]
+        full = self.check(*args, error="missing")
+        short = self.check(*args, "--summary", error="missing")
+        self.assertEqual(short["errors"], full["errors"])
+        self.assertEqual(len(short["errors"]), 3)
+        self.assertEqual(short["requestedPresets"], [])
+
+    def test_summary_invalid_input(self):
+        summary = self.check("--summary", "--bundle", "bad", error="依赖格式")
+        self.assertFalse(summary["ok"])
+
     def test_hidden_presets_are_not_selectable(self):
         base = {"name": "default", "hidden": True}
         debug = {"name": "debug_GCC", "inherits": "default",

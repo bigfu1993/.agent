@@ -90,6 +90,7 @@ def main() -> int:
                         help="要求至少一个 Alpha 为 0 的像素，不保证背景完整")
     parser.add_argument("--max-colors", type=int)
     parser.add_argument("--json", action="store_true", dest="as_json")
+    parser.add_argument("--summary", action="store_true", help="仅输出 JSON 总数和逐项失败原因，优先于 --json")
     args = parser.parse_args()
 
     if args.max_colors is not None and args.max_colors <= 0:
@@ -133,7 +134,12 @@ def main() -> int:
         reports.append(report)
         failed = failed or bool(problems)
 
-    if args.as_json:
+    if args.summary:
+        # 按出现顺序保留全部失败，重复路径不能合并。
+        errors = [{"path": r["path"], "problems": r["problems"]} for r in reports if r["problems"]]
+        summary = dict(ok=not failed, checked=len(reports), failed=len(errors), errors=errors)
+        print(json.dumps(summary, ensure_ascii=False, separators=(",", ":")))
+    elif args.as_json:
         print(json.dumps({"ok": not failed, "assets": reports}, indent=2))
     else:
         for report in reports:

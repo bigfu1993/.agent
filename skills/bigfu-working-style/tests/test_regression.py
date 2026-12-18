@@ -69,7 +69,8 @@ class BudgetTests(unittest.TestCase):
 
     def test_combined_inputs(self):
         sources = {folder.name: folder for folder in HERE.parent.iterdir() if folder.is_dir()}
-        for name, length in (("team-async", 6), ("team-migration", 8), ("web-state", 10), ("resume-team", 5)):
+        for name, length in (("team-async", 6), ("team-migration", 8), ("web-state", 10), ("resume-team", 5),
+                             ("team-batch", 8), ("team-history", 9)):
             events = budget.reading_events(name, sources)
             self.assertEqual(len(events), length, name)
             expected = budget.trace_metrics(events, len)
@@ -78,6 +79,52 @@ class BudgetTests(unittest.TestCase):
             for changed in (events[:-1] + [events[0]], events[:-1], events + [events[0]]):
                 with self.assertRaises(ValueError):
                     budget.check_trace(name, changed, expected, sources)
+
+    def test_session_uses_deltas_and_last_complete_turn(self):
+        from io import StringIO
+        def event(kind, **fields):
+            source = "response_item" if kind.endswith("_output") else "event_msg"
+            return json.dumps(dict(type=source, payload=dict(type=kind, **fields))) + "\n"
+
+        def totals(n, cached, out):
+            return event("token_count", info={"total_token_usage": dict(
+                input_tokens=n, cached_input_tokens=cached, output_tokens=out)})
+
+        base = totals(100, 40, 10)
+        start = event("task_started", turn_id="a")
+        end = event("task_complete", turn_id="a")
+        outputs = event("function_call_output", output="abc") + event(
+            "custom_tool_call_output", output=[{"text": "abc"}, {"text": "ok"}, {"type": "image"}])
+        log = base + start + outputs + totals(190, 55, 12) * 2 + end
+        log += event("task_started", turn_id="b") + totals(245, 75, 17)
+        last = budget.session_metrics(StringIO(log), "last", len)
+        self.assertEqual(last, dict(input=90, cached=15, uncached=75, output=2, complete=True,
+                                    calls=2, text_estimate=8, repeated_estimate=3, uncounted=1,
+                                    largest=[(2, 5), (1, 3)]))
+        active = budget.session_metrics(StringIO(log), "current", len)
+        self.assertEqual((active["input"], active["calls"], active["complete"]), (55, 0, False))
+        for bad in (start + totals(5, 1, 1) + end, log + totals(75, 20, 5),
+                    base + start + end, base + start + totals(105, 55, 11) + end,
+                    log + end, base + start + totals(120, 50, 12) + event("turn_aborted")):
+            with self.assertRaises(ValueError):
+                budget.session_metrics(StringIO(bad), "last", len)
+
+    def test_session_rejects_invalid_counters_and_input(self):
+        for value in (None, {}, {"total_token_usage": dict(input_tokens=True,
+                      cached_input_tokens=0, output_tokens=1)}):
+            with self.assertRaises(ValueError):
+                budget.usage_totals(value)
+        for raw in ('{"secret":"sentinel"', '["sentinel"]', '{"type":"event_msg"}',
+                    '{"type":"sentinel","type":"sentinel"}'):
+            with self.assertRaises(ValueError) as err:
+                budget.session_metrics([raw], "last", len)
+            self.assertNotIn("sentinel", str(err.exception))
+
+    @unittest.skipUnless(budget.VOCAB.is_file(), "未提供离线词表")
+    def test_session_does_not_echo_invalid_logs(self):
+        report = self.invoke("--summary", "--session", "last", payload='{"source":"hidden-sentinel"')
+        self.assertNotIn("hidden-sentinel", json.dumps(report))
+        self.assertIn("JSON", report["errors"][-1])
 
     def test_summary_keeps_failures(self):
         from check_skills import summarize
@@ -95,6 +142,28 @@ class BudgetTests(unittest.TestCase):
         summarize(value)
         self.assertEqual(value["tokens"], {"changed": 1, "metrics": 1, "trace": {"events": 3, "repeated": 6},
                                           "trace_changed": 1})
+
+    @unittest.skipUnless(budget.VOCAB.is_file(), "未提供离线词表")
+    def test_session_cli_success_hides_text_and_uses_latest_snapshots(self):
+        def event(kind, **payload):
+            return {"type": "event_msg", "payload": dict(type=kind, **payload)}
+
+        def snapshot(n):
+            return event("token_count", info={"total_token_usage": dict(
+                input_tokens=5*n, cached_input_tokens=3*n, output_tokens=n)})
+
+        records = [snapshot(8), event("task_started", turn_id="never-reveal"),
+                   {"type": "response_item", "payload": dict(type="function_call_output",
+                                                             output="never-reveal")},
+                   snapshot(11), snapshot(11), event("task_complete", turn_id="never-reveal")]
+        proc = subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
+                               "--root", HERE.parent, "--session", "last", "--summary"],
+                              input="\n".join(map(json.dumps, records)), text=True,
+                              capture_output=True, timeout=40)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("never-reveal", proc.stderr + proc.stdout)
+        sample = json.loads(proc.stdout)["tokens"]["session"]
+        self.assertEqual((sample["input"], sample["uncached"], sample["calls"]), (15, 6, 1))
 
     def test_wrong_phase_order(self):
         sources = {folder.name: folder for folder in HERE.parent.iterdir() if folder.is_dir()}

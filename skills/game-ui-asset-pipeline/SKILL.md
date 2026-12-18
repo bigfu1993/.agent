@@ -5,9 +5,11 @@ description: 将获批切片打包为 Atlas 或导出引擎 JSON，不生成原�
 
 # 游戏 UI Atlas 与引擎交付
 
-合图先转 `game-ui-sprite-sheet-splitter`。只打包获批透明 PNG，人工逐张核对唯一语义名与组件、状态的映射。确认 `contracts/sprite-contract.yaml` 为 `approved`、`review.text_free: true`，每项含 `component_id`、`state`、`slice`。按[切图规则](../game-ui-sprite-sheet-splitter/references/slice-rules.md)检查 `full`、`1:1`、`tile` 与 `9-slice`，九宫格边距按 `[left, right, top, bottom]` 排列，须在目标尺寸人工预览。
+合图先用 `game-ui-sprite-sheet-splitter` 拆分，人工逐张核对唯一语义名与组件、状态的映射。只需原生资产时转引擎流程，跳过下文。
 
-核对项目脚本、参数与输出，从仓库根分步执行，`specs/<project-id>` 换为实际文档目录。优先新版本，未经授权不覆盖。缺脚本先找等效流程，否则列明缺件与未验项。
+只打包获批透明 PNG。确认 `contracts/sprite-contract.yaml` 为 `approved`、`review.text_free: true`，每项含 `component_id`、`state`、`slice`。按[切图规则](../game-ui-sprite-sheet-splitter/references/slice-rules.md)检查 `full`、`1:1`、`tile` 与 `9-slice`，九宫格边距按 `[left, right, top, bottom]` 排列，须在目标尺寸人工预览。
+
+核对脚本、参数与输出。在仓库根分步执行，替换示例目录。优先新版本，未授权不覆盖。缺脚本先找等效流程，否则列缺件与未验项。
 
 ## 打包
 
@@ -22,4 +24,4 @@ description: 将获批切片打包为 Atlas 或导出引擎 JSON，不生成原�
 - Cocos 用 frame rect、original size、cap insets。
 - Generic 用 Atlas 与 sprite metadata。
 
-导出契约获批且项目严格校验通过后交付。JSON 不含原生 `.tres`、`.tscn`、Unity SpriteAtlas 或 Cocos 工程导入器。
+导出契约获批且项目严格校验通过后交付。JSON 不能替代 Unity SpriteAtlas 等原生资产。

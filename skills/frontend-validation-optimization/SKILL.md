@@ -1,14 +1,14 @@
 ---
 name: frontend-validation-optimization
-description: Web 故障复现、截图对照和等价重构。新功能实现后验收。
+description: Web 复现、截图、验收与等价去重。改功能或归属后再验。
 ---
 
 # 前端验证与优化
 
-改功能、布局或归属先用 `frontend-development`。只读只报证据、影响与建议。
+只读仅报证据、影响和建议。改功能、布局或归属用 `frontend-development` 后再验。
 
 - 界面读[视觉核验](references/visual.md)“页面与控件”。按任务加布局测量、动效、还原或栅格段。
-- 重构或迁移按[优化与迁移](references/refactor.md)选段，沿用设计约束，核真实调用方与界面。
+- 重构或迁移按[优化与迁移](references/refactor.md)选段，核设计、调用方与界面。
 
 ## 复验
 

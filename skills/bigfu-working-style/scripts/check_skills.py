@@ -231,9 +231,23 @@ def main():
     output.add_argument("--summary", action="store_true", help="无告警通过时仅汇总差量数量")
     output.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
     source = parser.add_mutually_exclusive_group()
+    source.add_argument("--sections", nargs="+", help="只读小团队工程编号或复杂变更标题，不运行检查")
     source.add_argument("--session", choices=("last", "current"), help="从标准输入的 Codex JSONL 汇总最近完成轮或当前轮")
+    source.add_argument("--completed", type=int, nargs="+", metavar="N", help="比较同一会话中选定的已完成轮，按旧到新给序号，1 为最新")
     source.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
     args = parser.parse_args()
+    if args.sections:
+        if (args.also or args.baseline != BASELINE or args.routes or args.tokens
+                or args.budget or args.vocab or args.details or args.summary):
+            parser.error("--sections 只能与 --root 同用")
+        try:
+            team = args.root.expanduser() / "small-team-development"
+            pieces = token_budget.guide_sections(team, args.sections)
+        except (OSError, ValueError) as exc:
+            print(f"选读失败 {exc}", file=sys.stderr)
+            return 1
+        print("\n\n".join(piece.rstrip() for piece in pieces))
+        return 0
     report = dict(skills=0, aliases=0, links=0, cases=0, errors=[])
     if yaml is None:
         report["errors"].append("请使用已有 PyYAML 的 Python 3.9+ 解释器")
@@ -246,9 +260,9 @@ def main():
                 report["routes"] = check_routes(route_file, ids)
         except (OSError, ValueError, RuntimeError) as exc:
             report["errors"].append(f"用例检查失败 {exc}")
-        if args.tokens or args.budget or args.vocab or args.details or args.trace is not None or args.session:
+        if args.tokens or args.budget or args.vocab or args.details or args.trace is not None or args.session or args.completed:
             try:
-                if args.session and sys.stdin.isatty():
+                if (args.session or args.completed) and sys.stdin.isatty():
                     raise ValueError("请通过标准输入提供单个会话的 JSONL")
                 if args.trace == "":
                     raise ValueError("场景名不能为空")

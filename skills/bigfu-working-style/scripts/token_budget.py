@@ -1,6 +1,7 @@
 """check_skills 的离线计量。只处理普通文本，不访问网络、执行项目命令或记录输入。"""
 
 import base64
+from collections import deque
 from functools import lru_cache
 from hashlib import sha256
 import heapq
@@ -90,7 +91,18 @@ def make_counter(path):
 
 
 # 一次读取一个入口或一节。组合预算不含项目源码与工具输出。
-FLOWS = ("team-async", "team-migration", "web-state", "resume-team", "team-batch", "team-history")
+TEAM_PATHS = {
+    "team-internal": ("136",),
+    "team-business": ("1236",),
+    "team-async": ("1236", "时序与不变量"),
+    "team-migration": ("12367", "时序与不变量", "边界与切换"),
+    "team-batch": ("12367", "时序与不变量", "授权与批次"),
+    "team-history": ("12367", "时序与不变量", "边界与切换", "规则版本与历史"),
+    "team-approval": ("12367", "时序与不变量", "授权与批次", "长流程审批"),
+    "team-consistency": ("12367", "时序与不变量", "跨系统一致性"),
+    "team-evolution": ("12367", "边界与切换", "领域模型演进"),
+}
+FLOWS = tuple(k for k in TEAM_PATHS if k not in ("team-internal", "team-business")) + ("web-state", "resume-team")
 
 
 def section(text, heading, stop=None):
@@ -105,6 +117,32 @@ def section(text, heading, stop=None):
     if len(split) != 2 or not split[0].partition("\n")[2].strip():
         raise ValueError(f"缺少或重复分界标题 {stop}，或标题前无正文")
     return split[0]
+
+
+# 计量与实际选读共用章节定位。先核整批，再输出，避免缺章时返回半份内容。
+def guide_sections(folder, labels):
+    """只按工程编号与复杂变更的完整标题取段，不接受文件名或任意路径。"""
+    if not labels or len(set(labels)) != len(labels):
+        raise ValueError("选段为空或重复")
+    refs = folder / "references"
+    docs = {}
+    pieces = []
+    for key in labels:
+        numeric = key.isdecimal()
+        if numeric not in docs:
+            docs[numeric] = required_text(refs / ("engineering.md" if numeric else "decisions.md"))
+        doc = docs[numeric]
+        if numeric:
+            matches = re.findall(r"^## " + key + r"\. .+$", doc, re.M)
+            if len(matches) != 1:
+                raise ValueError("工程约束编号缺失或重复")
+            heading = matches[0]
+        else:
+            if key not in re.findall(r"^## (.+)$", doc, re.M):
+                raise ValueError("未找到复杂变更标题")
+            heading = "## " + key
+        pieces.append(section(doc, heading))
+    return pieces
 
 
 def reading_events(name, sources):
@@ -123,26 +161,10 @@ def reading_events(name, sources):
     if name == "resume-team":
         add("bigfu-working-style")
     add(team)
-    guide = "references/engineering.md"
-    doc = required_text(sources[team] / guide)
-    numbers = "136" if name in ("team-internal", "resume-team") else "1236"
-    if name in ("team-migration", "team-batch", "team-history"):
-        numbers += "7"
-    for num in numbers:
-        labels = re.findall(r"^## " + num + r"\. .+$", doc, re.M)
-        if len(labels) != 1:
-            raise ValueError(f"工程约束第 {num} 节缺失或重复")
-        add(team, guide, section(doc, labels[0]))
-    if name in FLOWS and name != "resume-team":
-        extra = "references/decisions.md"
-        decisions = required_text(sources[team] / extra)
-        add(team, extra, section(decisions, "## 时序与不变量"))
-        if name in ("team-migration", "team-history"):
-            add(team, extra, section(decisions, "## 边界与切换"))
-        if name == "team-batch":
-            add(team, extra, section(decisions, "## 授权与批次"))
-        if name == "team-history":
-            add(team, extra, section(decisions, "## 规则版本与历史"))
+    recipe = {"resume-team": "team-internal", "web-state": "team-async"}.get(name, name)
+    numbers, *branches = TEAM_PATHS[recipe]
+    for text in guide_sections(sources[team], [*numbers, *branches]):
+        staged.append(dict(kind="reference", text=text))
     if name == "web-state":
         dev, verify = "frontend-development", "frontend-validation-optimization"
         add(dev)
@@ -260,23 +282,29 @@ def check_trace(name, events, expected, sources):
                 raise ValueError("C5 样本预设或结果不符")
 
 
-def usage_totals(info):
-    """只取累计计数。重复快照相减，不累加每次上报的总量。"""
-    data = info.get("total_token_usage") if isinstance(info, dict) else None
+def usage_totals(data):
+    """校验宿主的输入、缓存和输出用量。"""
     if not isinstance(data, dict):
         raise ValueError("缺少累计用量")
     keys = ("input_tokens", "cached_input_tokens", "output_tokens")
     values = tuple(data.get(key) for key in keys)
     if any(type(n) is not int or n < 0 for n in values) or values[1] > values[0]:
         raise ValueError("累计用量无效")
+    if "total_tokens" in data:
+        total = data["total_tokens"]
+        if type(total) is not int or total != values[0] + values[2]:
+            raise ValueError("总用量与输入输出之和不符")
     return values
 
 
-def session_metrics(stream, mode, count):
-    """只处理调用者提供的单会话 JSONL。按轮分隔，不读文件或输出正文。"""
-    if mode not in ("last", "current"):
-        raise ValueError("不支持的轮次选择")
-    totals = active = last = None
+def collect_turns(stream, keep):
+    """只读标准输入，保留所选窗口的轮次和工具输出，不收集消息正文。"""
+    totals = active = None
+    try:
+        finished = deque(maxlen=keep)
+    except OverflowError:
+        raise ValueError("轮次序号过大") from None
+    session = None
     for number, line in enumerate(stream, 1):
         try:
             row = json.loads(line, object_pairs_hook=unique_fields)
@@ -284,22 +312,40 @@ def session_metrics(stream, mode, count):
             raise ValueError(f"第 {number} 行 JSON 无效") from None
         if not isinstance(row, dict):
             raise ValueError(f"第 {number} 行不是事件")
-        if row.get("type") not in ("event_msg", "response_item"):
+        source = row.get("type")
+        if source == "compacted" and active:
+            active["compactions"] += 1
+        if source not in ("event_msg", "response_item", "token_usage_record", "session_meta"):
             continue
         p = row.get("payload")
         if not isinstance(p, dict):
             raise ValueError(f"第 {number} 行缺少事件数据")
         kind = p.get("type")
-        if row["type"] == "response_item":
+        if source == "session_meta":
+            if session is not None and session != p.get("id"):
+                raise ValueError("不可混合多个会话")
+            session = p.get("id")
+        elif source == "response_item":
             if active and kind in ("function_call_output", "custom_tool_call_output"):
                 active["calls"].append(p.get("output"))
-            continue
-        if kind == "task_started":
+        elif source == "token_usage_record":
+            if not active or p.get("turn_id") != active["turn"]:
+                raise ValueError("请求记录与轮次不匹配")
+            ident = p.get("response_id")
+            if not isinstance(ident, str) or not ident or ident in active["responses"]:
+                raise ValueError("响应标识缺失或重复")
+            active["responses"].add(ident)
+            delta = usage_totals(p.get("usage"))
+            active["usage"] = tuple(a + b for a, b in zip(active["usage"], delta))
+            if active["usage"] != usage_totals(p.get("turn_token_usage")):
+                raise ValueError("请求合计与轮次累计用量不符")
+        elif kind == "task_started":
             if not isinstance(p.get("turn_id"), str) or not p["turn_id"]:
                 raise ValueError("缺少轮次标识")
-            active = dict(turn=p["turn_id"], start=totals, end=None, calls=[])
+            active = dict(turn=p["turn_id"], start=totals, end=None, calls=[],
+                          compactions=0, responses=set(), usage=(0, 0, 0))
         elif kind == "token_count" and p.get("info") is not None:
-            now = usage_totals(p["info"])
+            now = usage_totals(p["info"].get("total_token_usage") if isinstance(p["info"], dict) else None)
             if totals and any(b < a for a, b in zip(totals, now)):
                 raise ValueError("累计计数回退，请核对会话范围")
             totals = now
@@ -310,12 +356,27 @@ def session_metrics(stream, mode, count):
         elif kind == "task_complete":
             if not active or p.get("turn_id") != active["turn"]:
                 raise ValueError("轮次起止不匹配")
-            last, active = active, None
+            finished.append(active)
+            active = None
+    return finished, active
 
-    target = last if mode == "last" else active
-    if not target or not target["start"] or not target["end"]:
-        raise ValueError("缺少目标轮次或起止用量，不能把累计值当成单轮用量")
-    inputs, cached, outputs = (b - a for a, b in zip(target["start"], target["end"]))
+
+def turn_metrics(target, complete, count):
+    """按请求计量，兼容无逐次记录且未发生压缩的旧快照。"""
+    if not target:
+        raise ValueError("缺少目标轮次")
+    meta = {}
+    if target["responses"]:
+        inputs, cached, outputs = target["usage"]
+        if target["start"] and target["end"]:
+            observed = (b - a for a, b in zip(target["start"], target["end"]))
+            if any(n > amount for n, amount in zip(observed, target["usage"])):
+                raise ValueError("逐次记录少于快照用量，检查是否缺少末次请求")
+        meta.update(requests=len(target["responses"]), compactions=target["compactions"])
+    elif target["start"] and target["end"] and not target["compactions"]:
+        inputs, cached, outputs = (b - a for a, b in zip(target["start"], target["end"]))
+    else:
+        raise ValueError("缺少完整用量，压缩轮不能仅用快照估算")
     if cached > inputs or not (inputs or outputs):
         raise ValueError("轮次用量不可比较")
 
@@ -337,10 +398,41 @@ def session_metrics(stream, mode, count):
                 repeated += size
             seen.add(digest)
         costs.append((index, cost))
-    return dict(complete=mode == "last", input=inputs, cached=cached, uncached=inputs - cached,
+    return dict(complete=complete, **meta, input=inputs, cached=cached, uncached=inputs - cached,
                 output=outputs, calls=len(costs), text_estimate=sum(v for _, v in costs),
                 repeated_estimate=repeated, uncounted=uncounted,
                 largest=heapq.nlargest(3, costs, key=lambda item: item[1]))
+
+
+def session_metrics(stream, mode, count):
+    """取最新完成轮或当前轮，两者不互相回退。"""
+    if mode not in ("last", "current"):
+        raise ValueError("不支持的轮次选择")
+    finished, active = collect_turns(stream, 1)
+    if mode == "current":
+        return turn_metrics(active, False, count)
+    return turn_metrics(finished[-1] if finished else None, True, count)
+
+
+def compare_completed(stream, offsets, count, summary=False):
+    """按完成顺序对照人工选出的同类任务，1 表示最新完成轮。"""
+    if (len(offsets) < 2 or any(type(i) is not int or i < 1 for i in offsets)
+            or offsets != sorted(set(offsets), reverse=True)):
+        raise ValueError("至少给出两个递减的完成轮序号，1 是最近完成轮")
+    finished, _ = collect_turns(stream, offsets[0])
+    if len(finished) < offsets[0]:
+        raise ValueError("指定完成轮超出会话范围")
+    rows = []
+    for offset in offsets:
+        item = turn_metrics(finished[-offset], True, count)
+        if summary:
+            for key in ("complete", "largest"):
+                item.pop(key)
+        rows.append(dict(offset=offset, total=item["input"] + item["output"], **item))
+    if len({"requests" in row for row in rows}) != 1:
+        raise ValueError("逐次记录和旧快照不能混合比较")
+    keys = ("input", "cached", "uncached", "output", "total", "text_estimate")
+    return dict(turns=rows, delta={k: rows[-1][k] - rows[0][k] for k in keys})
 
 
 def check_budget(args, sources, descriptions, report, stream):
@@ -358,6 +450,8 @@ def check_budget(args, sources, descriptions, report, stream):
         report["tokens"]["current"] = actual
     if args.session:
         report["tokens"]["session"] = session_metrics(stream, args.session, count)
+    if args.completed:
+        report["tokens"]["comparison"] = compare_completed(stream, args.completed, count, args.summary)
     if args.trace:
         traces = budget.get("traces")
         if not isinstance(traces, dict) or args.trace not in traces:

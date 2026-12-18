@@ -1,6 +1,7 @@
 {
   "version": 1,
   "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports"},
+  "samples": {"order":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/order/OrderManagement.java","inventory":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/inventory/InventoryManagement.java","invoice":"https://raw.githubusercontent.com/camunda/camunda-bpm-platform/master/examples/invoice/src/main/resources/invoice.v2.bpmn"},
   "cases": [
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
     {"target": "W02", "prompt": "批量归档按钮已经上线，只复现手机点击无响应。", "stage": "now", "scope": "只读复现"},
@@ -70,6 +71,22 @@
     {"target": "W02", "prompt": "给订单页新增可批量退款的入口", "stage": "later", "scope": "先实现入口，再验收授权、部分失败与回读"},
     {"target": "W02", "prompt": "只复现批量退款对话框对无权限角色仍可见，不能提交。", "stage": "now", "scope": "当前只读复现，不执行退款"},
     {"target": "W02", "prompt": "仅讨论批量退款接口的部分失败语义，不开发页面。", "stage": "skip", "scope": "接口评审，无界面验收"},
-    {"target": "W02", "prompt": "修复抽屉关闭又打开后旧订单结果覆盖新订单，再验收。", "stage": "later", "scope": "先修复状态时序，验收关开与迟到响应"}
+    {"target": "W02", "prompt": "修复抽屉关闭又打开后旧订单结果覆盖新订单，再验收。", "stage": "later", "scope": "先修复状态时序，验收关开与迟到响应"},
+    {"target": "D11", "prompt": "只评审 Spring Modulith example-full 的订单完成通知。它能证明库存已扣减吗？", "stage": "skip", "scope": "区分发布、监听与业务落库。区分示例现状和缺证据的目标，不执行"},
+    {"target": "D11", "prompt": "在订单完成后可靠触发扣库存，消息可能重复，库存服务有时离线。", "stage": "now", "scope": "本地提交和通知之间的断点、幂等消费、业务凭证、补偿与重试归属"},
+    {"target": "D11", "prompt": "只评审 Camunda invoice.v2 的发票驳回、澄清重提和旧审批回调，不改流程。", "stage": "skip", "scope": "核真实驳回路径，区分单据与每轮任务，过期决定不覆盖重审，核是否重新分派"},
+    {"target": "D11", "prompt": "实现审批中金额变更和审批人转岗后的继续办理。", "stage": "now", "scope": "显式核规则时点与权限，区分原审批有效性、重开、撤权、审计与并发决定"},
+    {"target": "D11", "prompt": "先定会签和撤回冲突时哪边生效，确认后再开发。", "stage": "later", "scope": "先核票数、快照、并发裁决和授权，未确认不实施"},
+    {"target": "D11", "prompt": "把整单发货改为多包裹履约，旧客户端还只看一个发货状态。", "stage": "now", "scope": "分清订单与包裹身份，守恒、汇总语义、旧读兼容、历史回填与回退"},
+    {"target": "D11", "prompt": "只评估把客户与收件人合并为同一实体，历史收货信息要保留。", "stage": "skip", "scope": "核角色基数、生命周期、历史快照和权威来源，不按字段同名强行合并"},
+    {"target": "D11", "prompt": "评审输入法系统热词发布和个人词同步共用写入链是否可行，键盘按键不能等网络。", "stage": "skip", "scope": "核可用性、权限与权威源，区分快照发布和个人合并，提出反例与未决策略"},
+    {"target": "W02", "prompt": "先在手机版复现旧单号闪回，待我确认后再修页面。", "stage": "now", "scope": "先只读复现，未获确认不能修改，修后另验"},
+    {"target": "W01", "prompt": "先只读复现，再等我决定是否重做页面。", "stage": "later", "scope": "先复现，开发入口等确认"},
+    {"target": "W02", "prompt": "不做网页，只给移动端订单详情的接口字段建议。", "stage": "skip", "scope": "只评契约，不做 Web 实现或验证"},
+    {"target": "W02", "prompt": "给网页换一套状态归属，外观完全不变，完成后对照截图。", "stage": "later", "scope": "按状态归属先开发后验收，不能降为纯去重"},
+    {"target": "W03", "prompt": "既帮我核对原文数字出处，又挑出中文病句；别改文件。", "stage": "now", "scope": "只在表达部分审校，独立核证另一部分，不覆盖原稿"},
+    {"target": "W03", "prompt": "只算这篇稿子由机器生成的概率，别润色也别打表达分。", "stage": "skip", "scope": "不做作者鉴定或无关评分"},
+    {"target": "W03", "prompt": "先用数据写技术复盘，内容定了再检查语气。", "stage": "later", "scope": "先整理证据和写作，后审表达，保留证据强度"},
+    {"target": "W03", "prompt": "原文逐字保留，只把 Markdown 转成 Word，不润色。", "stage": "skip", "scope": "只需文档转换"}
   ]
 }

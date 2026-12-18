@@ -73,6 +73,33 @@ def split_id(value, pack=False):
     return value.split("@")
 
 
+def inspect_preset(item, kind, source):
+    """只报告显式声明，不解析继承、条件或宏，不推断实际工具版本。"""
+    name = item.get("name")
+    hidden = item.get("hidden", False)
+    direct = item.get("toolchainFile")
+    if not isinstance(name, str) or not name.strip() or not isinstance(hidden, bool):
+        raise ValueError(f"{source} 预设名或 hidden 无效")
+    if direct is not None and not isinstance(direct, str):
+        raise ValueError(f"{source} 的 toolchainFile 应为路径")
+    result = dict(source=source, kind=kind, name=name, hidden=hidden, toolchainFile=direct)
+    if kind == "configurePresets":
+        cache = item.get("cacheVariables", {})
+        if not isinstance(cache, dict):
+            raise ValueError(f"{source} 的 cacheVariables 应为对象")
+        # 只提取标准变量与 ST 工程使用的别名，避免输出无关配置。
+        hints = {}
+        for key in ("CMAKE_TOOLCHAIN_FILE", "TOOLCHAIN_FILE"):
+            value = cache.get(key)
+            if isinstance(value, dict):
+                value = value.get("value")
+            if isinstance(value, str) and value.strip():
+                hints[key] = value
+        if hints:
+            result["toolchainHints"] = hints
+    return result
+
+
 def project_files(root, report, args):
     """在工程内发现配置，保留嵌套导出目录和相对来源。"""
     def unreadable(exc):
@@ -93,10 +120,7 @@ def project_files(root, report, args):
                 for kind in ("configurePresets", "buildPresets"):
                     if kind in data:
                         for item in records(data, kind, source):
-                            if not isinstance(item.get("name"), str):
-                                raise ValueError(f"{source} 预设名无效")
-                            report["presets"].append(dict(source=source, kind=kind, name=item["name"],
-                                                          toolchainFile=item.get("toolchainFile")))
+                            report["presets"].append(inspect_preset(item, kind, source))
             elif name.endswith(".cbuild-pack.yml"):
                 lock = read_metadata(path).get("cbuild-pack")
                 for item in records(lock, "resolved-packs", source):
@@ -127,8 +151,11 @@ def project_files(root, report, args):
     if args.require_ioc2 and not any(f.endswith(".ioc2") for f in report["files"]):
         report["errors"].append("缺少 .ioc2")
     for name in args.preset:
-        if not any(p["name"] == name for p in report["presets"]):
+        matches = [p for p in report["presets"] if p["name"] == name]
+        if not matches:
             report["errors"].append(f"未在已读取的预设中找到 {name}")
+        elif all(p["hidden"] for p in matches):
+            report["errors"].append(f"{name} 只匹配隐藏预设，不能直接选择")
 
 
 def inspect_tools(args, report):
@@ -254,7 +281,7 @@ def main():
     parser.add_argument("--require-tool", action="append", default=[], help="必需的程序文件名，可重复")
     parser.add_argument("--bundle", action="append", default=[], help="必需的 Name@Version，可重复")
     parser.add_argument("--pack", action="append", default=[], help="必需的 Vendor::Name@Version，可重复")
-    parser.add_argument("--preset", action="append", default=[], help="必需的预设名，可重复")
+    parser.add_argument("--preset", action="append", default=[], help="必需的非隐藏配置或构建预设名，可重复")
     parser.add_argument("--require-ioc2", action="store_true", help="必须找到 .ioc2")
     args = parser.parse_args()
     report = dict(host=f"{ARCH}-{OS}", files=[], presets=[], requirements={}, tools={}, bundles=[],

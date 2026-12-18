@@ -1,13 +1,13 @@
 ---
 name: game-ui-asset-pipeline
-description: 将获批切片打包为 Atlas，保留状态与 9-slice，导出引擎 JSON。
+description: 将获批切片打包为 Atlas 或导出引擎 JSON，不生成原生资产。
 ---
 
 # 游戏 UI Atlas 与引擎交付
 
-只处理已批准、语义名称唯一的透明 PNG。合图先交 `game-ui-sprite-sheet-splitter`，不猜像素语义。核对 `contracts/sprite-contract.yaml` 为 `approved`、`review.text_free: true`，每项含 `component_id`、`state`、`slice`。按[切图规则](../game-ui-sprite-sheet-splitter/references/slice-rules.md)检查 `full`、`1:1`、`tile` 与 `9-slice`，九宫格边距按 `[left, right, top, bottom]` 排列，须在目标尺寸人工预览。
+仅用语义名唯一的获批透明 PNG。合图先转 `game-ui-sprite-sheet-splitter`，由人工确认语义。核对 `contracts/sprite-contract.yaml` 为 `approved`、`review.text_free: true`，每项含 `component_id`、`state`、`slice`。按[切图规则](../game-ui-sprite-sheet-splitter/references/slice-rules.md)检查 `full`、`1:1`、`tile` 与 `9-slice`，九宫格边距按 `[left, right, top, bottom]` 排列，须在目标尺寸人工预览。
 
-以下命令依赖项目脚本。核对参数和输出位置后从仓库根分步执行，`specs/<project-id>` 整体替换为实际权威目录。优先生成新版本，未经授权不覆盖。缺脚本时找项目等效流程，否则列明未生成或未校验的文件。
+核对项目脚本、参数与输出，从仓库根分步执行，`specs/<project-id>` 换为实际文档目录。优先新版本，未经授权不覆盖。缺脚本先找等效流程，否则列明缺件与未验项。
 
 ## 打包
 

@@ -2,14 +2,15 @@
 
 ## 只读预检
 
-在技能目录使用 Python 3.9+，有 CMSIS 锁时需 PyYAML。例中路径和必需项按任务替换。
+技能目录运行，Python 3.9+，CMSIS 锁需 PyYAML。一次查一个工程，按需替换参数。
 
 ```bash
 python3 -B scripts/inspect_environment.py --project "<工程>" --tool-root "<工具根>" --pack-root "<Pack根>" --require-tool cube
 ```
 
-- 不指定工具根时查 PATH 和 CUBE_BUNDLE_PATH。指定后仅查各根、bin 及两层以内的 CubeBundle.json。Pack 默认查 CMSIS_PACK_ROOT。可重复传工具根、工具名、`--bundle Name@版本`、`--pack Vendor::Name@版本`、`--preset 名称`。仅生成器工程按需加 `--require-ioc2`。
-- 以单个工程为范围，对照 ST [主机依赖与分平台锁](https://dev.st.com/stm32cube-docs/stm32cubecli/latest/en/docs/markup/STM32CubeCLI_Getting_Started/STM32CubeCLI_Project_Workflow.html)及 [CMSIS Pack 锁](https://open-cmsis-pack.github.io/cmsis-toolbox/YML-CBuild-Format/)。核对精确版本，其他约束、预设继承及工具实际版本另验。JSON 中 `errors` 非空返回 1，`missing` 是未找到的可选工具，`unknown` 待核实。Pack 核对描述、版本和至少一份声明内容，完整性另验。不运行工具。
+- 默认查 PATH、CUBE_BUNDLE_PATH 和 CMSIS_PACK_ROOT。指定工具根限本层、bin 和两层内的 CubeBundle.json。工具根、工具名、`--bundle Name@版本`、`--pack Vendor::Name@版本`、`--preset 名称` 可重复。按需加 `--require-ioc2`。
+- 核对 [ST 分平台锁](https://dev.st.com/stm32cube-docs/stm32cubecli/latest/en/docs/markup/STM32CubeCLI_Getting_Started/STM32CubeCLI_Project_Workflow.html)及 [CMSIS 锁](https://open-cmsis-pack.github.io/cmsis-toolbox/YML-CBuild-Format/)精确版本。Pack 至少查一份声明内容，完整性另验。JSON 的 `errors` 非空返回 1，`missing` 为可选工具缺失，`unknown` 待核实。
+- `--preset` 须命中非隐藏配置或构建预设。`toolchainFile` 为直接声明，`toolchainHints` 仅列缓存变量线索。不执行工具，继承、条件、范围及实际版本另验。
 
 ## 找到实际程序
 

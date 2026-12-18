@@ -104,7 +104,13 @@ TEAM_PATHS = {
     "team-consistency": ("12367", "时序与不变量", "跨系统一致性"),
     "team-evolution": ("12367", "边界与切换", "领域模型演进"),
 }
-# 快捷名只用于实现阶段。正文范围复用计量路径，评审仍按编号和标题取段。
+# 固定样本保留后端联动的原始范围。实际选段由调用者显式加 7，前端也保留业务分支。
+def implementation_scope(recipe):
+    numbers, *titles = TEAM_PATHS[recipe]
+    return [*numbers.replace("7", ""), *titles]
+
+
+# 快捷名只用于实现阶段，评审仍按编号和标题取段。
 GUIDES = {
     "常规": "team-internal", "业务": "team-business", "场景": "team-intent",
     "取舍": "team-choice", "异步": "team-async", "迁移": "team-migration",
@@ -140,8 +146,7 @@ def guide_sections(folder, labels):
     selected = {}
     for label in labels:
         if label in GUIDES:
-            numbers, *titles = TEAM_PATHS[GUIDES[label]]
-            selected.update(dict.fromkeys([*numbers, *titles]))
+            selected.update(dict.fromkeys(implementation_scope(GUIDES[label])))
         else:
             selected[label] = None
     refs = folder / "references"
@@ -181,7 +186,7 @@ def render_sections(pieces, seen=None):
 
 
 def select_guide(folder, labels, seen):
-    """快捷选段附一条无状态凭据。未回传、内容变化或顺序变化均不省略原文。"""
+    """快捷选段只复用可见、指纹匹配的前一组正文。"""
     def fingerprint(parts):
         return sha256(render_sections(parts).encode()).hexdigest()[:16]
 
@@ -312,7 +317,7 @@ def trace_metrics(events, count):
 
 
 def compare(baseline, current, report):
-    """只报增量，严格超过 5% 告警，超过 10% 失败。"""
+    """仅判断用量变化，不能替代独立质量结论。超过 5% 告警，超过 10% 失败。"""
     if not isinstance(baseline, dict) or set(baseline) != set(current):
         raise ValueError("指标集合变化，请审核新增或遗漏的基线项")
     deltas = {}

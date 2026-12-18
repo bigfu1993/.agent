@@ -208,7 +208,7 @@ def check_routes(path, ids):
     return len(cases)
 
 
-def compare_blind(rubric, grades):
+def compare_blind(rubric, grades, strict=False):
     """汇总版本隐藏的成对答卷的独立判分。严格配对，不能以缺题或漏项掩盖退步。"""
     dimensions = ("must", "insight", "delivery")
     counters = ("assumptions", "questions")
@@ -219,11 +219,17 @@ def compare_blind(rubric, grades):
     classified = any(isinstance(answer, dict) and "avoidable" in answer
                      for pair in grades.values() if isinstance(pair, dict)
                      for answer in pair.values())
+    if strict and not classified:
+        raise ValueError("严格模式需独立标注可避免提问和必要澄清漏项")
     if classified:
         counters += ("avoidable",)
+    if strict:
+        counters += ("missed",)
     review = {"must_missed": [], "assumptions_added": []}
     if classified:
         review["avoidable_added"] = []
+    if strict:
+        review.update(clarifications_missed=[], unsupported=[], shared_missed=[])
     totals = {side: dict.fromkeys(dimensions + counters, 0) for side in ("a", "b")}
     possible = dict.fromkeys(dimensions, 0)
     only = {"a": [], "b": []}
@@ -251,6 +257,11 @@ def compare_blind(rubric, grades):
         for name in ("assumptions", "avoidable"):
             if name in counters and pair["b"][name] > pair["a"][name]:
                 review[name + "_added"].append(key)
+        if strict:
+            if pair["b"]["missed"]:
+                review["clarifications_missed"].append(key)
+            if pair["b"]["assumptions"]:
+                review["unsupported"].append(key)
         for i, dimension in enumerate(labels):
             possible[dimension] += 1
             a, b = (pair[side]["checks"][i] for side in ("a", "b"))
@@ -258,10 +269,17 @@ def compare_blind(rubric, grades):
             totals["b"][dimension] += b
             if dimension == "must" and not b:
                 review["must_missed"].append(f"{key}.{i + 1}")
+            if strict and not a and not b:
+                review["shared_missed"].append(f"{key}.{i + 1}")
             if a != b:
                 only["a" if a else "b"].append(f"{key}.{i + 1}")
-    return dict(cases=len(rubric), possible=possible, **totals,
-                a_only=only["a"], b_only=only["b"], review=review)
+    result = dict(cases=len(rubric), possible=possible, **totals,
+                  a_only=only["a"], b_only=only["b"], review=review)
+    if strict:
+        # 不以平均分或预算抵消逐条损失。多问与漏问分别复核。
+        result["quality_ok"] = not (only["a"] or review["must_missed"] or
+                                    review["unsupported"] or review["clarifications_missed"])
+    return result
 
 
 
@@ -288,6 +306,7 @@ def main():
     output.add_argument("--summary", action="store_true", help="无告警通过时仅汇总差量数量")
     output.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
     parser.add_argument("--seen", nargs="*", metavar="HASH", help="正文仍可见时回传选段首行。实现情境自动附凭据，编号或标题加此选项取指纹")
+    parser.add_argument("--strict-quality", action="store_true", help="盲评须标 avoidable 和 missed，硬约束缺失、退步、臆断或必要澄清漏项返回非零")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--sections", nargs="+", help="只读工程编号、完整标题或实现情境，可组合：" + "、".join(token_budget.GUIDES))
     source.add_argument("--session", choices=("last", "current"), help="从标准输入的 Codex JSONL 汇总最近完成轮或当前轮")
@@ -295,6 +314,8 @@ def main():
     source.add_argument("--blind-scores", type=Path, metavar="RUBRIC", help="按冻结分类汇总标准输入中的匿名成对评分")
     source.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
     args = parser.parse_args()
+    if args.strict_quality and not args.blind_scores:
+        parser.error("--strict-quality 仅用于 --blind-scores")
     if args.seen is not None and not args.sections:
         parser.error("--seen 需与 --sections 同用")
     if args.sections or args.blind_scores:
@@ -308,12 +329,12 @@ def main():
             with args.blind_scores.expanduser().open(encoding="utf-8") as source_file:
                 rules = json.load(source_file, object_pairs_hook=token_budget.unique_fields)
             grades = json.load(sys.stdin, object_pairs_hook=token_budget.unique_fields)
-            result = compare_blind(rules, grades)
+            result = compare_blind(rules, grades, strict=args.strict_quality)
         except (OSError, ValueError, RecursionError):
             print("盲评失败，请核对题号、分类及两份完整判分", file=sys.stderr)
             return 1
         print(json.dumps(result, separators=(",", ":")))
-        return 0
+        return 0 if result.get("quality_ok", True) else 1
     if args.sections:
         try:
             team = args.root.expanduser() / "small-team-development"

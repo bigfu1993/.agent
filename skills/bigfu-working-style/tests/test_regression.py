@@ -23,6 +23,50 @@ class BlindScoreTests(unittest.TestCase):
         self.grades = {"H2": {"a": answer([1]), "b": answer([0])},
                        "H1": {"a": answer([1, 0, 1], 1), "b": answer([1, 1, 1])}}
 
+    def test_strict_cli_blocks_loss_even_at_equal_total(self):
+        for pair in self.grades.values():
+            for item in pair.values():
+                item.update(avoidable=0, missed=0)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "rubric.json"
+            path.write_text(json.dumps(self.rules))
+            cmd = [sys.executable, "-B", HERE / "scripts/check_skills.py", "--root",
+                   HERE.parent, "--blind-scores", path, "--strict-quality"]
+            def check(expected):
+                p = subprocess.run(cmd, input=json.dumps(self.grades), text=True,
+                                   capture_output=True, timeout=10)
+                self.assertEqual(p.returncode, 0 if expected else 1, p.stderr)
+                self.assertIs(json.loads(p.stdout)["quality_ok"], expected)
+            check(False)
+            self.grades["H2"]["b"]["checks"] = [1]
+            check(True)
+            self.grades["H1"]["b"]["checks"] = [1, 1, 0]
+            check(False)
+            self.grades["H1"]["b"]["checks"] = [1, 1, 1]
+            for field in ("assumptions", "missed"):
+                self.grades["H1"]["b"][field] = 1
+                check(False)
+                self.grades["H1"]["b"][field] = 0
+
+    def test_strict_requires_independent_classification_and_catches_shared_miss(self):
+        with self.assertRaises(ValueError):
+            compare_blind(self.rules, self.grades, strict=True)
+        for pair in self.grades.values():
+            for item in pair.values():
+                item.update(avoidable=0, missed=0)
+        self.grades["H2"]["a"]["checks"] = [0]
+        result = compare_blind(self.rules, self.grades, strict=True)
+        self.assertFalse(result["quality_ok"])
+        self.assertEqual(result["review"]["must_missed"], ["H2.1"])
+        self.assertEqual(result["review"]["shared_missed"], ["H2.1"])
+        self.grades["H1"]["b"]["checks"][1] = 0
+        result = compare_blind(self.rules, self.grades, strict=True)
+        self.assertCountEqual(result["review"]["shared_missed"], ["H2.1", "H1.2"])
+        for value in (-1, False, None, 1.5):
+            self.grades["H1"]["b"]["missed"] = value
+            with self.assertRaises(ValueError):
+                compare_blind(self.rules, self.grades, strict=True)
+
     def test_counts_by_dimension_and_regressions_are_not_hidden(self):
         result = compare_blind(self.rules, self.grades)
         self.assertEqual(result["cases"], 2)
@@ -301,23 +345,33 @@ class SessionTests(unittest.TestCase):
             budget.session_metrics(['{"type":"session_meta","payload":{"id":"a"}}',
                                     '{"type":"session_meta","payload":{"id":"b"}}'] + log, "last", len)
 
-    def test_scenarios_share_exact_budgeted_content(self):
+    def test_business_branches_keep_rules_and_load_backend_only_on_request(self):
         folder = HERE.parent / "small-team-development"
         self.assertEqual(set(budget.GUIDES.values()), set(budget.TEAM_PATHS))
         self.assertEqual(len(budget.GUIDES), len(budget.TEAM_PATHS))
         for name, recipe in budget.GUIDES.items():
             numbers, *titles = budget.TEAM_PATHS[recipe]
             pieces = budget.guide_sections(folder, [name])
-            self.assertEqual(pieces, budget.guide_sections(folder, [*numbers, *titles]))
+            self.assertEqual(pieces, budget.guide_sections(folder, [*numbers.replace("7", ""), *titles]))
+            if name != "常规":
+                self.assertIn(budget.guide_sections(folder, ["2"])[0], pieces)
+            self.assertNotIn(budget.guide_sections(folder, ["7"])[0], pieces)
+            if "7" in numbers:
+                self.assertCountEqual(budget.guide_sections(folder, [name, "7"]),
+                                      budget.guide_sections(folder, [*numbers, *titles]))
         actual = budget.guide_sections(folder, ["批次", "迁移", "审批", "4", "5", "7"])
         self.assertEqual(actual, budget.guide_sections(folder, [
-            "1", "2", "3", "6", "7", "时序与不变量", "授权与批次", "边界与切换", "长流程审批", "4", "5"]))
+            "1", "2", "3", "6", "时序与不变量", "授权与批次", "边界与切换", "长流程审批", "4", "5", "7"]))
 
     def test_scenario_change_reads_only_new_visible_dependencies(self):
         def read(*args):
             return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
                                    "--root", HERE.parent, "--sections", *args],
                                   capture_output=True, text=True, timeout=10)
+        base = read("批次")
+        self.assertNotIn("## 7.", base.stdout)
+        with_backend = read("批次", "7", *base.stdout.splitlines()[0].split())
+        self.assertEqual(with_backend.stdout.split("\n", 1)[1], read("7").stdout)
         first = read("批次", "--seen")
         self.assertEqual(first.returncode, 0, first.stderr)
         receipt = first.stdout.splitlines()[0].split()

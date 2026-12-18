@@ -51,6 +51,22 @@ class TeamToolsTests(unittest.TestCase):
         self.assertEqual(self.next_item(source.replace("- [ ]", queue + "- [ ]")), "可交付")
         self.assertIn("缺数据", self.next_item("## 交付顺序\n" + queue + "## 他项\n- [ ] 无关"))
 
+    def test_decision_context_keeps_queue_and_old_cards_compatible(self):
+        self.invoke("task_card.py", "new", self.card, "--title", "调整", "--goal", "复验",
+                    "--item", "下一项")
+        contents = self.card.read_text(encoding="utf-8")
+        self.assertIn("## 决策变更", contents)
+        source = contents.replace("已确认与依据｜", "已确认与依据｜用新版").replace(
+            "替代的旧判断与影响范围｜", "替代的旧判断与影响范围｜旧版作废")
+        self.assertEqual(self.next_item(source), "下一项")
+        result = self.invoke("task_card.py", "next", self.card, "--decisions").stdout
+        self.assertIn("用新版", result)
+        self.assertIn("旧版作废", result)
+        self.assertEqual(result.splitlines()[-1], "下一项")
+        self.assertNotIn("负责人", result)
+        self.next_item("## 交付顺序\n- [ ] 旧卡")
+        self.assertEqual(self.invoke("task_card.py", "next", self.card, "--decisions").stdout.strip(), "旧卡")
+
     def test_examples_hide_headings_tasks_and_section_breaks(self):
         for start, stop in (("```md", "```"), ("  ~~~~", "  ~~~~~"), ("<!--", "-->")):
             with self.subTest(start=start):
@@ -86,6 +102,52 @@ class TeamToolsTests(unittest.TestCase):
         record = json.loads(self.log.read_text(encoding="utf-8"))
         self.assertEqual(set(record), {"label", "cwd", "started_at", "duration_seconds", "status", "exit_code"})
         self.assertEqual((record["status"], record["exit_code"]), ("passed", 0))
+
+    def run_xml(self, xml, expected, code=1, command_code=0):
+        report_dir = self.root / "reports"
+        report_dir.mkdir(exist_ok=True)
+        target = report_dir / "suite.xml"
+        if xml is not None:
+            target.unlink(missing_ok=True)
+        command = "from pathlib import Path;"
+        if xml is not None:
+            command += f"Path('suite.xml').write_text({xml!r}, encoding='utf-8');"
+        command += f"raise SystemExit({command_code})"
+        self.invoke("run_check.py", "--label", "报告", "--cwd", report_dir, "--junit",
+                    "suite.xml", "--evidence", self.log, "--", *PYTHON, "-c", command, code=code)
+        row = json.loads(self.log.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(row["exit_code"], command_code)
+        self.assertEqual(row["tests"]["state"], expected)
+        self.assertNotIn("redacted_case_body", json.dumps(row))
+        return row["tests"]
+
+    def test_run_and_report_outcomes_are_independent(self):
+        self.run_xml(None, "missing")
+        xml = ('<testsuites tests="2"><testsuite tests="2" skipped="1">'
+               '<testcase name="redacted_case_body"/><testcase><skipped/></testcase></testsuite></testsuites>')
+        summary = self.run_xml(xml, "passed", 0)
+        self.assertEqual((summary["executed"], summary["skipped"]), (1, 1))
+        self.run_xml(None, "stale")
+        self.run_xml(xml, "passed", 7, 7)
+
+    def test_no_run_skips_failures_and_malformed_xml(self):
+        for body, state in (("", "empty"), ("<testcase><skipped/></testcase>", "all_skipped"),
+                            ("<testcase><error/></testcase>", "failed"),
+                            ("<testcase status='failed'/>", "failed"),
+                            ("<testcase status='disabled'/>", "all_skipped"),
+                            ("<testcase status='pending'/>", "invalid"),
+                            ("<testcase><failure>redacted_case_body</failure></testcase>", "failed")):
+            with self.subTest(body=body):
+                self.run_xml("<testsuite>" + body + "</testsuite>", state)
+        for bad in ("<x>", "<x/>", "<testsuite tests='2'><testcase/></testsuite>",
+                    "<!DOCTYPE testsuite><testsuite><testcase/></testsuite>"):
+            self.run_xml(bad, "invalid")
+
+    def test_report_output_cannot_be_evidence_target(self):
+        result = self.invoke("run_check.py", "--label", "拒绝", "--evidence", self.log,
+                             "--junit", self.log, "--", *PYTHON, "-c", "print(42)", code=2)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(self.log.exists())
 
     def test_failure_and_missing_executable(self):
         self.check(*PYTHON, "-c", "raise SystemExit(7)", code=7)

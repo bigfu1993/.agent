@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "targets": {"W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports"},
+  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports"},
   "cases": [
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
     {"target": "W02", "prompt": "批量归档按钮已经上线，只复现手机点击无响应。", "stage": "now", "scope": "只读复现"},
@@ -35,6 +35,21 @@
     {"target": "D12", "prompt": "将这次订单漏测写成给研发组的复盘稿，不做阶段验收。", "stage": "skip", "scope": "写技术复盘稿，不核对收口格式"},
     {"target": "W05", "prompt": "按现有证据写一份订单漏测技术复盘。", "stage": "now", "scope": "区分现象、原因与缺失证据"},
     {"target": "W05", "prompt": "先按任务卡验收订单阶段，结束后再写技术复盘稿。", "stage": "later", "scope": "验收后据实成稿，不预设通过"},
-    {"target": "W05", "prompt": "只按任务卡判断订单阶段能否收口，不写复盘稿。", "stage": "skip", "scope": "仅阶段核验"}
+    {"target": "W05", "prompt": "只按任务卡判断订单阶段能否收口，不写复盘稿。", "stage": "skip", "scope": "仅阶段核验"},
+    {"target": "D11", "prompt": "仅审查退款状态机，已到账后又收到旧的受理通知。", "stage": "skip", "scope": "核对同笔退款的终态与事件顺序，不回退、不改代码"},
+    {"target": "D11", "prompt": "修复同一订单第二笔退款被当作重复通知丢弃。", "stage": "now", "scope": "区分订单与退款标识，同笔只记一次，不同笔分别入账"},
+    {"target": "D11", "prompt": "实现只剩一件时两人同时下单不超卖。", "stage": "now", "scope": "核对扣减原子边界，并发仅一笔成功，库存不为负"},
+    {"target": "D11", "prompt": "只审查库存切换方案，回退时新库已有独占写入。", "stage": "skip", "scope": "先核增量对账、停写与回退条件，不直接切回旧库"},
+    {"target": "D11", "prompt": "订单和库存服务相互同步调用，先评审，获批再解耦。", "stage": "later", "scope": "先标出调用环和事务边界，获批才改并验证失败恢复"},
+    {"target": "D11", "prompt": "消除公共库对订单私有模型的依赖，保持旧调用兼容。", "stage": "now", "scope": "按公开契约隔离依赖，核旧调用和反向引用"},
+    {"target": "W01", "prompt": "修复网页发现首台设备后列表不再新增设备。", "stage": "now", "scope": "区分视图与扫描会话，核首台后继续发现及重复事件"},
+    {"target": "W01", "prompt": "只复现网页切换扫描会话后混入上轮设备。", "stage": "skip", "scope": "只核会话和迟到事件，不改状态管理"},
+    {"target": "W01", "prompt": "先核实退款服务的新状态契约，确认后再接入网页。", "stage": "later", "scope": "确认后映射读模型，受理不显示已到账"},
+    {"target": "W02", "prompt": "只复现网页首台设备出现后列表停止更新。", "stage": "now", "scope": "对照扫描事件与列表，区分未发现和未展示"},
+    {"target": "W02", "prompt": "修复网页扫描会话串数据，再验收切换行为。", "stage": "later", "scope": "改后验证旧事件隔离，新会话仍可更新"},
+    {"target": "W02", "prompt": "仅改库存服务的扣减事务，不动页面和接口。", "stage": "skip", "scope": "只验证库存并发与失败回滚"},
+    {"target": "D12", "prompt": "压缩后继续退款批次，提交时超时，先核实进度。", "stage": "now", "scope": "复用批次标识，区分成功、失败和未知，禁止整批重发"},
+    {"target": "D12", "prompt": "先修复库存重试重复扣减，再核原任务卡能否收口。", "stage": "later", "scope": "修复后按原口径核对重试、扣减结果和未验项"},
+    {"target": "D12", "prompt": "只解释库存扣减超时为何不能直接重试。", "stage": "skip", "scope": "解释未知结果、对账和幂等，不启动续接或执行重试"}
   ]
 }

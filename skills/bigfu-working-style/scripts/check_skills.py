@@ -208,6 +208,16 @@ def check_routes(path, ids):
     return len(cases)
 
 
+def summarize(report):
+    """只折叠通过且没有告警的数字差量，保留诊断和实测计数。"""
+    if report["errors"] or report.get("warnings") or "tokens" not in report:
+        return
+    tokens = report["tokens"]
+    tokens["changed"] = len(tokens.pop("delta"))
+    if "trace_delta" in tokens:
+        tokens["trace_changed"] = len(tokens.pop("trace_delta"))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True, help="个人技能根目录")
@@ -217,7 +227,9 @@ def main():
     parser.add_argument("--tokens", action="store_true", help="离线检查 o200k_base 预算")
     parser.add_argument("--budget", type=Path, help="指定预算 JSON，启用 Token 检查")
     parser.add_argument("--vocab", type=Path, help="指定本地词表，启用 Token 检查")
-    parser.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--summary", action="store_true", help="无告警通过时仅汇总差量数量")
+    output.add_argument("--details", action="store_true", help="显示全部固定指标并检查预算")
     parser.add_argument("--trace", metavar="NAME", help="从标准输入核对指定场景的去敏事件 JSON")
     args = parser.parse_args()
     report = dict(skills=0, aliases=0, links=0, cases=0, errors=[])
@@ -242,7 +254,9 @@ def main():
             except (ImportError, OSError, ValueError, RuntimeError) as exc:
                 report["errors"].append(f"Token 不可比较 {exc}")
     report["ok"] = not report["errors"]
-    print(json.dumps(report, ensure_ascii=False))
+    if args.summary:
+        summarize(report)
+    print(json.dumps(report, ensure_ascii=False, separators=(",", ":") if args.summary else None))
     return 0 if report["ok"] else 1
 
 

@@ -78,6 +78,35 @@ class AssetReportTests(unittest.TestCase):
         rows = self.report(["empty"], [False], "--require-content", "--expect-size", "1x1")
         self.assertEqual(len(rows[0]["problems"]), 2)
 
+    def summary(self, *args):
+        """摘要复用相同判据，逐次保留失败路径、顺序和全部原因。"""
+        before = {p: p.read_bytes() for p in self.root.iterdir()}
+        cli = [sys.executable, "-B", SCRIPT, *args]
+        full, short = [subprocess.run([*cli, flag], cwd=self.root, text=True, capture_output=True,
+                                      timeout=10) for flag in ("--json", "--summary")]
+        self.assertEqual(short.returncode, full.returncode)
+        self.assertEqual(short.stderr, full.stderr)
+        self.assertEqual({p: p.read_bytes() for p in self.root.iterdir()}, before)
+        rows = json.loads(full.stdout)["assets"]
+        errors = [{"path": r["path"], "problems": r["problems"]} for r in rows if r["problems"]]
+        self.assertEqual(json.loads(short.stdout), dict(ok=not errors, checked=len(rows),
+                                                        failed=len(errors), errors=errors))
+        return errors
+
+    def test_summary_pass(self):
+        self.assertEqual(self.summary("mixed.png", "partial.png", "--require-content"), [])
+
+    def test_summary_mixed_repeated_missing_and_corrupt(self):
+        (self.root / "坏图.png").write_bytes(b"bad")
+        errors = self.summary("mixed.png", "坏图.png", "solid.png", "missing.png", "solid.png",
+                              "--require-alpha", "--require-content", "--json")
+        self.assertEqual(len(errors), 4)
+        self.assertEqual(errors[1], errors[3])
+
+    def test_summary_multiple_reasons(self):
+        errors = self.summary("empty.png", "--require-content", "--expect-size", "1x1")
+        self.assertEqual(len(errors[0]["problems"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,9 +32,9 @@ cube mx project get-sw-project-list -p "$p"
 
 ## IDE 中的 Electron 环境冲突
 
-若后端被当成 Node 程序运行，检查 `ELECTRON_RUN_AS_NODE`。它可由 IDE 注入。只在本次子进程/终端中移除；不要永久改系统环境。
+若后端被当成 Node 程序运行，查 IDE 注入的 `ELECTRON_RUN_AS_NODE`。只在本次子进程移除，不改父进程或系统环境。
 
-PowerShell 执行一个命令并恢复原值：
+在独立 PowerShell 子进程内执行，换用真实订货号，结束时恢复原值。
 
 ```powershell
 $hadElectronFlag = Test-Path Env:ELECTRON_RUN_AS_NODE

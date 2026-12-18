@@ -15,7 +15,7 @@ STM32C5 是 Cortex-M33 系列，带 FPU/DSP，系列最高主频 144 MHz；容�
 
 C5 对应 CubeMX2 的支持范围，不能将传统 `STM32CubeMX.exe -q script` 或 `java -jar STM32CubeMX.exe` 命令用来操作 `.ioc2`。[ST 生成器说明](https://www.st.com/content/st_com/en/stm32cubemx.html)
 
-对每个实际任务确认：
+涉及板卡或固件时按需核对。只查工具版本不查询设备。
 
 1. 从芯片丝印、原理图或工程获得完整订货号；用 `cube mx finder device info --cpn STM32C532CCT6` 的形式检查设备信息，其中 CPN 替换为刚确认的真实订货号。
 2. 确认所用封装能引出目标信号。查看 `pinout pin` 的 `possibleConfiguration`，不能仅从系列数据手册猜引脚。

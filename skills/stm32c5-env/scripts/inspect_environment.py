@@ -272,6 +272,16 @@ def inspect_packs(args, report):
             report["packs"][spec] = str(target)
 
 
+def summarize(report, presets):
+    """省略逐项清单，保留明确请求的预设、依赖约束及所有诊断。"""
+    result = {k: report[k] for k in ("ok", "host", "errors", "missing", "unknown", "requirements")}
+    result["counts"] = {k: len(report[k]) for k in ("files", "presets", "bundles")}
+    result["toolCounts"] = {name: len(paths) for name, paths in report["tools"].items()}
+    result["verifiedPacks"] = sorted(report["packs"])
+    result["requestedPresets"] = [p for p in report["presets"] if p["name"] in presets]
+    return result
+
+
 def main():
     """检查失败返回 1，参数用法错误返回 2。"""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -283,6 +293,7 @@ def main():
     parser.add_argument("--pack", action="append", default=[], help="必需的 Vendor::Name@Version，可重复")
     parser.add_argument("--preset", action="append", default=[], help="必需的非隐藏配置或构建预设名，可重复")
     parser.add_argument("--require-ioc2", action="store_true", help="必须找到 .ioc2")
+    parser.add_argument("--summary", action="store_true", help="简明 JSON，含指定预设和全部诊断，省略路径清单")
     args = parser.parse_args()
     report = dict(host=f"{ARCH}-{OS}", files=[], presets=[], requirements={}, tools={}, bundles=[],
                   packs={}, missing=[], errors=[], unknown=[])
@@ -296,7 +307,10 @@ def main():
     except (OSError, ValueError, RuntimeError) as exc:
         report["errors"].append(str(exc))
     report["ok"] = not report["errors"]
-    print(json.dumps(report, ensure_ascii=False))
+    if args.summary:
+        print(json.dumps(summarize(report, set(args.preset)), ensure_ascii=False, separators=(",", ":")))
+    else:
+        print(json.dumps(report, ensure_ascii=False))
     return 0 if report["ok"] else 1
 
 

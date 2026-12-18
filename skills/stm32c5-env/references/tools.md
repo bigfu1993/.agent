@@ -5,17 +5,17 @@
 技能目录运行，Python 3.9+，CMSIS 锁需 PyYAML。一次查一个工程，按需替换参数。
 
 ```bash
-python3 -B scripts/inspect_environment.py --project "<工程>" --tool-root "<工具根>" --pack-root "<Pack根>" --require-tool cube
+python3 -B scripts/inspect_environment.py --project "<工程>" --tool-root "<工具根>" --pack-root "<Pack根>" --require-tool cube --summary
 ```
 
 - 默认查 PATH、CUBE_BUNDLE_PATH 和 CMSIS_PACK_ROOT。指定工具根限本层、bin 和两层内的 CubeBundle.json。工具根、工具名、`--bundle Name@版本`、`--pack Vendor::Name@版本`、`--preset 名称` 可重复。按需加 `--require-ioc2`。
 - 核对 [ST 分平台锁](https://dev.st.com/stm32cube-docs/stm32cubecli/latest/en/docs/markup/STM32CubeCLI_Getting_Started/STM32CubeCLI_Project_Workflow.html)及 [CMSIS 锁](https://open-cmsis-pack.github.io/cmsis-toolbox/YML-CBuild-Format/)精确版本。Pack 至少查一份声明内容，完整性另验。JSON 的 `errors` 非空返回 1，`missing` 为可选工具缺失，`unknown` 待核实。
-- `--preset` 须命中非隐藏配置或构建预设。`toolchainFile` 为直接声明，`toolchainHints` 仅列缓存变量线索。不执行工具，继承、条件、范围及实际版本另验。
+- 摘要保留指定预设和诊断，查路径、版本明细或所有预设时去掉 `--summary`。`--preset` 须命中非隐藏配置或构建预设。`toolchainFile` 是直接声明，`toolchainHints` 仅为缓存线索。不执行工具，继承、条件、范围及实际版本另验。
 
 ## 找到实际程序
 
 - PowerShell 用 `Get-Command cube -All`、`where.exe cube`，Linux/macOS 用 `type -a cube`。缺失时查用户目录下 `.local/stm32cube/bin`、ST 安装器位置、用户指定目录及 VS Code 的 `.vscode/extensions/stmicroelectronics.stm32cube-ide-core-*/resources/binaries/` 对应版本与架构。勿扫全盘。
-- 用确认过的绝对路径或仅改当前会话 PATH，勿重设 HOME。按需在工程目录运行 `cube --version`、`cube --json --resolve mx`、`cube mx --version`。核对实际 `command`、`bundle` 和注入环境，目录名不能证明版本。
+- 定位可用绝对路径。修路径仅改当前会话 PATH，勿重设 HOME。按需在工程目录运行 `cube --version`、`cube --json --resolve mx`、`cube mx --version`，核对 `command`、`bundle` 与注入环境，目录名不能证明版本。
 - 找不到 mx 先查 CubeMX2 安装和注册。GUI 从上述安装树定位，勿混用传统 CubeMX。保留 `cube mx` 注入的 Pack 和 Bundle 环境，修复后做[真实后端查询](mx-session.md)。
 
 ## 检查或恢复 Bundle 与 Pack

@@ -1,0 +1,83 @@
+"""用临时 PNG 验证素材检查入口、旧参数兼容性及两项独立约束。"""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from PIL import Image
+
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "asset_report.py"
+
+
+class AssetReportTests(unittest.TestCase):
+    """对实际 CLI 同时检查文件结果、汇总和退出码。"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        for label, opacity in (("empty", 0), ("partial", 128), ("solid", 255)):
+            Image.new("RGBA", (2, 1), (5, 6, 7, opacity)).save(self.root / f"{label}.png")
+        Image.new("RGB", (2, 1)).save(self.root / "rgb.png")
+        mixed = Image.new("RGBA", (2, 1))
+        mixed.putpixel((1, 0), (5, 6, 7, 1))
+        mixed.save(self.root / "mixed.png")
+
+    def report(self, labels, expected, *flags):
+        """按输入顺序验证每个文件，包含失败时的完整输出。"""
+        files = [label + ".png" for label in labels]
+        before = {p: p.read_bytes() for p in self.root.iterdir()}
+        result = subprocess.run(
+            [sys.executable, "-B", SCRIPT, *files, "--json", *flags],
+            cwd=self.root, text=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, int(not all(expected)), result.stderr or result.stdout)
+        data = json.loads(result.stdout)
+        self.assertEqual(set(data), {"ok", "assets"})
+        self.assertIs(data["ok"], all(expected))
+        rows = data["assets"]
+        self.assertEqual([r["path"] for r in rows], files)
+        self.assertEqual([not r["problems"] for r in rows], expected)
+        self.assertEqual({p: p.read_bytes() for p in self.root.iterdir()}, before)
+        return rows
+
+    def test_alpha_compatibility(self):
+        rows = self.report(["empty", "partial", "solid", "rgb"], [True, True, False, False], "--require-alpha")
+        self.assertEqual(rows[0]["content_bounds"], [0, 0, 0, 0])
+        self.assertEqual(rows[1]["transparent_pixels"], 0)
+
+    def test_content(self):
+        rows = self.report(["empty", "partial", "solid", "rgb", "mixed"],
+                           [False, True, True, True, True], "--require-content")
+        self.assertEqual(rows[-1]["content_bounds"], [1, 0, 2, 1])
+
+    def test_transparent_pixel(self):
+        self.report(["empty", "partial", "solid", "rgb", "mixed"],
+                    [True, False, False, False, True], "--require-transparent-pixel")
+
+    def test_cutout_and_legacy_constraints(self):
+        rows = self.report(["empty", "partial", "missing", "mixed"], [False, False, False, True],
+                           "--require-content", "--require-transparent-pixel",
+                           "--expect-size", "2x1", "--max-colors", "2")
+        self.assertEqual(rows[-1]["alpha_max"], 1)
+        self.assertEqual(rows[-1]["transparent_pixels"], 1)
+        self.assertNotEqual(rows[0]["problems"], rows[1]["problems"])
+
+    def test_indexed_transparency(self):
+        image = Image.new("P", (2, 1))
+        image.putpalette([0, 0, 0, 255, 0, 0])
+        image.putpixel((1, 0), 1)
+        image.save(self.root / "palette.png", transparency=0)
+        self.report(["palette"], [True], "--require-content", "--require-transparent-pixel")
+
+    def test_multiple_problems(self):
+        rows = self.report(["empty"], [False], "--require-content", "--expect-size", "1x1")
+        self.assertEqual(len(rows[0]["problems"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -16,6 +16,7 @@ from PIL import Image
 
 
 def parse_size(value: str) -> tuple[int, int]:
+    """把宽×高约束解析为两个正整数。"""
     try:
         width_text, height_text = value.lower().split("x", 1)
         width, height = int(width_text), int(height_text)
@@ -27,6 +28,7 @@ def parse_size(value: str) -> tuple[int, int]:
 
 
 def alpha_stats(image: Image.Image) -> dict[str, Any]:
+    """按像素统计透明度和可见边界，兼容调色板透明色。"""
     has_alpha = "A" in image.getbands() or "transparency" in image.info
     if not has_alpha:
         return {
@@ -50,6 +52,7 @@ def alpha_stats(image: Image.Image) -> dict[str, Any]:
 
 
 def inspect(path: Path, max_colors: int | None) -> dict[str, Any]:
+    """读取单张素材的尺寸、色数及 Alpha 指标，不修改源图。"""
     with Image.open(path) as image:
         image.load()
         # getcolors() returns None only when the count EXCEEDS maxcolors, so asking for
@@ -72,14 +75,19 @@ def inspect(path: Path, max_colors: int | None) -> dict[str, Any]:
 
 
 def main() -> int:
+    """逐文件汇总所有不满足的约束，任一失败返回 1。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="+", type=Path, help="Raster image files to inspect")
     parser.add_argument("--expect-size", type=parse_size, metavar="WIDTHxHEIGHT")
     parser.add_argument(
         "--require-alpha",
         action="store_true",
-        help="fail unless the image has an alpha channel with at least one transparent pixel",
+        help="要求存在 Alpha 小于 255 的像素，允许全透明图",
     )
+    parser.add_argument("--require-content", action="store_true",
+                        help="要求至少一个可见像素且可见区域非空，允许无 Alpha 的图片")
+    parser.add_argument("--require-transparent-pixel", action="store_true",
+                        help="要求至少一个 Alpha 为 0 的像素，不保证背景完整")
     parser.add_argument("--max-colors", type=int)
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args()
@@ -97,7 +105,7 @@ def main() -> int:
             continue
         try:
             report = inspect(path, args.max_colors)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
             reports.append({"path": path.as_posix(), "problems": [f"cannot read image: {exc}"]})
             failed = True
             continue
@@ -113,6 +121,12 @@ def main() -> int:
             # An RGBA file with every pixel opaque usually means a baked background
             # (often a fake checkerboard) rather than real transparency.
             problems.append("alpha channel is fully opaque; no pixel is transparent")
+        if args.require_content:
+            left, top, right, bottom = report["content_bounds"]
+            if report["alpha_max"] == 0 or right <= left or bottom <= top:
+                problems.append("素材没有可见内容")
+        if args.require_transparent_pixel and report["transparent_pixels"] == 0:
+            problems.append("素材缺少完全透明的像素")
         if args.max_colors is not None and isinstance(report["color_count"], str):
             problems.append(f"image has more than {args.max_colors} colors")
         report["problems"] = problems

@@ -37,7 +37,7 @@
 
 - 业务拆解用 `business-analysis`，找同类产品或竞品对照用 `competitor-analysis`，架构设计与接口评审用 `architecture-design`，实现、修复、重构先用 `small-team-development`，独立测试用 `software-testing`。仅类比不调研，纯评审不实施。待确认的动作列为后续，不预载。
 - 实现先查调用与写入方。改业务行为先核主体、权威数据、状态变化与不变条件。跨模块、权限或持久化变化，即使方案已定也核影响、兼容与恢复。规则或选型未明再补专项分析，冲突只暂停相关改动。基准未定分列结论。开发自验。选读[工程约束](skills/small-team-development/references/engineering.md)。原型保留状态与权限，移动先查反向引用，冲突或依赖倒置先说明方案。
-- 前后端均按[组件化与抽象封装](skills/small-team-development/references/componentization.md)评估。目标是同规则多处一致、减少重复代码并保留差异。抽取、新建、移动、合并、提升共享边界或固定逻辑通用化，须说明收益、代价、影响、回退，由用户定范围。未决不抽，已定不重问，按原契约复用可继续。
+- 前后端均按[组件化与抽象封装](skills/small-team-development/references/componentization.md)评估。目标是同规则多处一致、减少重复代码并保留差异。先过语义与契约门，按 B/C 评估，B/C > 2（投入:收益优于 1:2）且回退可行时在已授权范围执行。公共契约、权限、持久化、事务、owner 或生命周期差异未明时暂停并提交范围决定，未来复用只能计入已确认需求。
 - 按[开发安全闭环](skills/small-team-development/references/development-safety.md)先核基线与保留项，小步修改，逐入口复验目标、原行为和禁止副作用。新增失败未解决或关键路径未验，不报完成。
 - 用户纠正时明确替代了哪项判断，保留无关约束。反复纠正同一概念时回查模型和职责，沿权威定义、契约、实现与测试核对，按授权修正并复验受影响入口。
 - Web 页面、组件、布局、交互、状态归属变更或原型转代码用 `frontend-development`，实现后用 `frontend-validation-optimization` 验收。明确先复现、截图、查响应式或保持行为与归属去重，先用后者。按需核文案、容器、同名透传、浮层、间距、对齐、栅格与复合控件。1:1 还原按目标视口对照，有可见差异不得称完成。

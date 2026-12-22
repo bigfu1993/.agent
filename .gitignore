@@ -7,7 +7,7 @@
 # Portable Codex configuration.
 !AGENTS.md
 !CLAUDE.md
-!config.toml
+!/config.example.toml
 
 # Personal rules.
 !rules/
@@ -17,6 +17,7 @@
 !skills/
 !skills/**
 skills/**/.DS_Store
+/skills/.trash/
 skills/.system/
 skills/synced/
 

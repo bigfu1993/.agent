@@ -1,0 +1,13 @@
+# Codex 通用配置示例。仅将需要的键合入本机 config.toml，已有同名表时在表内合并。
+# 项目信任、凭据、服务地址、环境变量、通知命令和计费选项只在本机配置。
+
+# 以下可选项须按本机可用模型及上下文窗口确认，启用时放在第一个表之前。
+# model = "<model-id>"
+# model_reasoning_effort = "<supported-effort>"
+# model_auto_compact_token_limit = 128000
+
+[features]
+js_repl = false
+
+[desktop]
+followUpQueueMode = "steer"

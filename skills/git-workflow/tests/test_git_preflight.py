@@ -246,6 +246,144 @@ class PreflightTests(unittest.TestCase):
         self.assertFalse(self.git("diff", self.base, "HEAD"))
         self.assertEqual(self.push_check("--allow", "app", code=1)["outgoing"], 2)
 
+    def test_temp_stays_local_even_under_a_different_destination(self):
+        self.remote()
+        self.git("switch", "-qc", "temp-fix")
+        self.stage("app", "experiment")
+        self.check("commit")
+        for destination in ("temp-fix", "main"):
+            data = self.check("push", "--remote", "origin", "--branch", destination,
+                              "--expected", self.base, "--main", self.base, code=1)
+            self.assertIn("临时分支仅限本地", data["risks"])
+        self.git("switch", "-q", "main")
+        data = self.check("push", "--remote", "origin", "--branch", "temp-out",
+                          "--first", "--main", self.base, code=1)
+        self.assertIn("临时分支仅限本地", data["risks"])
+
+    def test_member_identity_and_solo_dev(self):
+        self.git("switch", "-qc", "dev")
+        self.stage("app", "solo")
+        self.check("commit", "--developer", "dev")
+        self.check("commit", "--developer", "dev-li", code=1)
+        self.check("commit", code=2)
+        self.git("switch", "-qc", "dev-li")
+        self.check("commit", "--developer", "dev-li")
+        self.check("commit", "--developer", "dev-lin", code=1)
+        self.check("commit", code=2)
+        self.git("switch", "-qc", "dev-")
+        self.check("commit", "--developer", "dev-", code=1)
+
+    def test_personal_first_push_scans_since_main_and_checks_identity(self):
+        self.remote()
+        self.git("switch", "-qc", "dev-li")
+        args = ("--remote", "origin", "--branch", "dev-li", "--first", "--main", self.base)
+        self.check("push", *args, code=2)
+        self.check("push", *args, "--developer", "dev-lin", code=1)
+        self.check("push", *args, "--developer", "dev-li", "--expected", self.base, code=2)
+        self.stage("app", "first")
+        self.git("commit", "-qm", "work")
+        report = self.check("push", *args, "--developer", "dev-li", "--allow", "app")
+        self.assertEqual((report["relation"], report["outgoing"], report["main_included"]),
+                         ("new", 1, True))
+        self.assertIsNone(report["expected"])
+        self.git("commit", "--allow-empty", "-qm", MARKER)
+        self.git("commit", "--allow-empty", "-qm", "clean")
+        self.check("push", *args, "--developer", "dev-li", code=1)
+
+    def test_main_must_be_current_on_first_and_later_push(self):
+        self.remote()
+        self.git("branch", "dev-li")
+        self.stage("main-only", "new")
+        self.git("commit", "-qm", "new main")
+        tip = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "dev-li")
+        self.stage("app", "mine")
+        self.git("commit", "-qm", "work")
+        args = ("--remote", "origin", "--branch", "dev-li", "--developer", "dev-li")
+        for target in (("--first",), ("--expected", self.base)):
+            self.check("push", *args, *target, code=2)
+            self.check("push", *args, *target, "--main", tip[:7], code=2)
+            report = self.check("push", *args, *target, "--main", tip, code=1)
+            self.assertFalse(report["main_included"])
+        self.git("merge", "-q", "--no-edit", tip)
+        for target in (("--first",), ("--expected", self.base)):
+            self.assertTrue(self.check("push", *args, *target, "--main", tip)["main_included"])
+
+    def test_reverse_merge_expires_on_target_advance(self):
+        self.remote()
+        self.git("branch", "dev-li")
+        self.git("switch", "-qc", "dev")
+        self.stage("dev-only", "peer")
+        self.git("commit", "-qm", "peer")
+        tip = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "dev-li")
+        self.stage("app", "mine")
+        self.git("commit", "-qm", "work")
+        args = ("--branch", "dev", "--developer", "dev-li")
+        self.check("merge", *args, "--expected", self.base)
+        self.assertFalse(self.check("merge", *args, "--expected", tip, code=1)["target_included"])
+        self.check("merge", *args, "--expected", "0" * len(tip), code=2)
+        self.git("merge", "-q", "--no-edit", tip)
+        self.assertTrue(self.check("merge", *args, "--expected", tip)["target_included"])
+        self.check("merge", "--branch", "dev-li", "--developer", "dev-li", "--expected", tip, code=1)
+        self.check("merge", "--branch", "dev", "--expected", tip, code=2)
+        source = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "dev")
+        args = ("--remote", "origin", "--branch", "dev", "--main", self.base, "--expected", tip)
+        self.check("push", *args, "--integrated", source, code=1)
+        self.git("merge", "-q", "--ff-only", source)
+        self.check("push", *args, "--integrated", source)
+        self.check("push", *args, "--integrated", self.base, code=1)
+        self.check("push", *args, "--developer", "dev-li", code=1)
+        self.check("push", *args, code=2)
+
+    def test_push_main_is_its_own_baseline(self):
+        self.remote()
+        self.assertTrue(self.push_check()["main_included"])
+        self.git("commit", "--allow-empty", "-qm", "one")
+        self.push_check("--main", self.git("rev-parse", "HEAD"), code=2)
+        self.check("push", "--remote", "origin", "--branch", "main", "--first", code=2)
+
+    def test_team_mode_requires_role_without_blocking_local_temporary_work(self):
+        self.remote()
+        self.stage("app", "unexpected")
+        self.check("commit", "--team", code=2)
+        self.push_check("--team", code=2)
+        for name in ("test", "dev_li", "feature"):
+            self.git("switch", "-qc", name)
+            self.check("commit", "--team", code=2)
+        self.git("switch", "-qc", "temp-local")
+        self.check("commit", "--team")
+        self.git("switch", "-qc", "temp-")
+        self.check("commit", "--team", code=1)
+
+    def test_existing_tracking_ref_contradicts_first_publication(self):
+        self.remote()
+        self.git("switch", "-qc", "dev-li")
+        self.git("update-ref", "refs/remotes/origin/dev-li", self.base)
+        self.check("push", "--remote", "origin", "--branch", "dev-li", "--first",
+                   "--main", self.base, "--developer", "dev-li", code=2)
+
+    def test_verified_source_does_not_cover_later_commits_or_changed_merge_tree(self):
+        self.remote()
+        self.git("branch", "test")
+        self.git("switch", "-qc", "dev-li")
+        self.stage("app", "source")
+        self.git("commit", "-qm", "verified")
+        source = self.git("rev-parse", "HEAD")
+        self.git("switch", "-q", "test")
+        self.git("merge", "-q", "--no-ff", "--no-edit", source)
+        args = ("--team", "--remote", "origin", "--branch", "test", "--main", self.base,
+                "--expected", self.base, "--integrated", source)
+        self.check("push", *args)
+        self.git("commit", "--allow-empty", "-qm", "unverified")
+        self.check("push", *args, code=1)
+        self.git("switch", "-q", "main")
+        self.git("merge", "-q", "--no-ff", "--no-commit", source)
+        self.stage("unexpected", "not reviewed")
+        self.git("commit", "-qm", "changed merge tree")
+        self.push_check("--team", "--integrated", source, code=1)
+
 
 if __name__ == "__main__":
     unittest.main()

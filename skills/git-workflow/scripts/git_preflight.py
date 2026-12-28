@@ -1,4 +1,4 @@
-"""离线核对 Git 工作树、暂存快照或待推历史。结果只供复核，不授予写权限。"""
+"""离线核对工作树、暂存快照、反合结果或待推历史。不能证明远端新鲜或已执行 pull。"""
 
 import argparse
 import hashlib
@@ -96,14 +96,82 @@ def worktree(data, ops, report):
         report["risks"].append("HEAD 游离，核对目标分支")
 
 
+def branch_policy(args, report):
+    """按调用方已确认的成员分支核对开发归属，不从账号或分支名推断本人身份。"""
+    branch = report["branch"]
+    if args.action == "push" and any(b.startswith("temp-") for b in (branch, args.branch or "")):
+        report["risks"].append("临时分支仅限本地")
+        return
+    if args.action == "commit" and branch.startswith("temp-") and args.developer is None:
+        if not re.fullmatch(r"temp-[^/]+", branch):
+            report["risks"].append("临时分支名无效")
+        return
+    if args.integrated is not None:
+        if args.action != "push" or args.developer is not None or args.first:
+            raise Incomplete("合入结果只用于已有目标分支的推送，不能与开发分支或首发混用")
+        if branch not in ("main", "test", "dev"):
+            report["risks"].append("不能把个人分支作为核心分支合入结果")
+    elif args.developer is not None:
+        if not re.fullmatch(r"dev(?:-[^/]+)?", args.developer) or branch != args.developer:
+            report["risks"].append("当前分支与已确认的本人开发分支不符或命名无效")
+    elif args.team or args.action == "merge" or branch == "dev" or branch.startswith("dev-"):
+        raise Incomplete("需指定本人开发分支，推送核心分支合入结果时提供已验源提交")
+
+
+def commit_id(git, oid, head):
+    """仅接受与当前仓库格式一致的完整提交号。"""
+    if not oid or len(oid) != len(head) or not OID.fullmatch(oid.encode()):
+        raise Incomplete("需提供已实查的完整提交号")
+    if git("cat-file", "-t", oid).strip() != b"commit":
+        raise Incomplete("指定对象不是提交")
+    return oid
+
+
+def includes(git, head, tip):
+    """区分祖先关系不成立与 Git 查询失败。"""
+    try:
+        git("merge-base", "--is-ancestor", tip, head)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode == 1:
+            return False
+        raise
+    return True
+
+
+def reverse_merge(git, args, report):
+    """在本人开发分支上核对正合前的最新目标，实际反合记录仍需另核。"""
+    if args.branch == report["branch"]:
+        report["risks"].append("正合的源和目标不能相同")
+    if args.branch.startswith("temp-"):
+        report["risks"].append("临时分支不能作为团队正合目标")
+    tip = commit_id(git, args.expected, report["head"])
+    report.update(expected=tip, target_included=includes(git, report["head"], tip))
+    if not report["target_included"]:
+        report["risks"].append("开发分支未包含最新目标，需重新反合并验证")
+
+
+def verify_result(git, head, source, base):
+    """只认可已验源的快进或保留双方亲本、内容未变的正合。"""
+    if not includes(git, source, base):
+        return False
+    if head == source:
+        return True
+    tree, *parents = git("show", "-s", "--no-notes", "--no-show-signature",
+                         "--format=%T %P", head, "--").decode().split()
+    return parents == [base, source] and tree == git("rev-parse", source + "^{tree}").decode().strip()
+
+
 def outbound(git, args, report):
-    if not (args.remote and args.branch and args.expected and
-            OID.fullmatch(args.expected.encode()) and OID.fullmatch(report["head"].encode())):
-        raise Incomplete("需提供已核远端、目标分支及其完整提交号，并确认本地已有提交")
+    if not args.remote or (args.first and (args.expected is not None or args.branch == "main")):
+        raise Incomplete("需指定远端，首发不得伪造同名旧值或跳过 main 核对")
     if args.branch != report["branch"]:
         report["risks"].append("目标与当前分支不同")
     if args.remote.startswith("-") or args.remote not in git("remote").decode().splitlines():
         raise Incomplete("远端名无效或未配置")
+    if args.first:
+        tracking = f"refs/remotes/{args.remote}/{args.branch}"
+        if tracking.encode() in git("for-each-ref", "--format=%(refname)", tracking).splitlines():
+            raise Incomplete("已有同名跟踪记录，核实是否曾发布或被删除")
     urls = git("remote", "get-url", "--push", "--all", args.remote).splitlines()
     report["push_targets"] = len(urls)
     if len(urls) != 1 or not urls[0]:
@@ -113,20 +181,29 @@ def outbound(git, args, report):
     if git("config", "--type=bool", "--default=false", "--get",
            f"remote.{args.remote}.mirror").strip() == b"true":
         report["risks"].append("镜像推送会扩大范围")
-    if git("rev-parse", "--is-shallow-repository").strip() != b"false":
-        raise Incomplete("浅克隆，历史可能不完整")
-    if git("cat-file", "-t", args.expected).strip() != b"commit":
-        raise Incomplete("目标对象不是提交")
     head = report["head"]
+    if args.branch == "main" and args.main is not None and args.main != args.expected:
+        raise Incomplete("main 的两个实查值不一致")
+    main = commit_id(git, args.expected if args.branch == "main" else args.main, head)
+    report.update(main=main, main_included=includes(git, head, main))
+    if not report["main_included"]:
+        report["risks"].append("未包含最新 main，合入并复验后再推送")
+    # 首发没有同名旧值。以远端已公开的 main 为界检查新增可达历史。
+    base = main if args.first else commit_id(git, args.expected, head)
+    if args.integrated is not None:
+        source = commit_id(git, args.integrated, head)
+        if not verify_result(git, head, source, base):
+            report["risks"].append("合入结果与已验源或目标不符，另核提交、亲本及内容")
     left, right = map(int, git("rev-list", "--left-right", "--count",
-                               args.expected + "..." + head).split())
+                               base + "..." + head).split())
+    relation = ("diverged" if right else "behind") if left else ("ahead" if right else "equal")
     report.update(incoming=left, outgoing=right, expected=args.expected,
-                  relation=("diverged" if right else "behind") if left else ("ahead" if right else "equal"))
-    if left:
+                  relation="new" if args.first else relation)
+    if left and not args.first:
         report["risks"].append("远端有本地未包含的提交")
     if not right:
         return b""
-    return git("log", args.expected + ".." + head, "--format=%H", "--raw", "-z",
+    return git("log", base + ".." + head, "--format=%H", "--raw", "-z",
                "--diff-merges=first-parent", "--root", "--no-renames", "--no-abbrev",
                "--no-notes", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", "--no-show-signature", "--")
 
@@ -217,6 +294,15 @@ def check(args, report):
     worktree(*before, report)
     if args.action == "status":
         return
+    if args.action != "push" and (args.first or args.main is not None):
+        raise Incomplete("首发和主线参数仅用于推送预检")
+    branch_policy(args, report)
+    if args.action in ("merge", "push"):
+        if not args.branch or not OID.fullmatch(report["head"].encode()):
+            raise Incomplete("需核实目标分支和本地提交")
+        git("check-ref-format", "refs/heads/" + args.branch)
+        if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+            raise Incomplete("浅克隆，历史可能不完整")
     if args.action == "commit":
         if any(entry.startswith(b"S ") for entry in git("ls-files", "-t", "-z").split(b"\0")):
             report["unknown"].append("存在跳过工作树的路径，需另核稀疏范围")
@@ -229,6 +315,9 @@ def check(args, report):
         raw = git("diff", "--cached", "--raw", "-z", "--no-renames", "--no-abbrev",
                   "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "--")
         report["snapshot"] = hashlib.sha256(raw).hexdigest()
+    elif args.action == "merge":
+        reverse_merge(git, args, report)
+        raw = b""
     else:
         raw = outbound(git, args, report)
     inspect_objects(git, inspect_changes(raw, args, report), report)
@@ -239,13 +328,18 @@ def check(args, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True, help="工作树根目录")
-    parser.add_argument("--action", choices=("status", "commit", "push"), default="status",
-                        help="仅查看本地概况、全暂存内容或相对给定目标的待推历史")
+    parser.add_argument("--action", choices=("status", "commit", "merge", "push"), default="status",
+                        help="仅查看本地概况、暂存内容、反合结果或待推历史")
     parser.add_argument("--format", choices=("summary", "json"), default="summary")
     parser.add_argument("--allow", action="append", default=[], help="允许的仓库相对文件路径，可重复")
     parser.add_argument("--remote", help="远端名称")
     parser.add_argument("--branch", help="目标分支短名")
     parser.add_argument("--expected", help="已独立核实的目标分支完整提交号")
+    parser.add_argument("--team", action="store_true", help="团队开发和合入时必须核对分支归属")
+    parser.add_argument("--developer", help="已确认的本人开发分支 dev-xxx，单人直用 dev 时传 dev")
+    parser.add_argument("--integrated", help="推送核心分支合入结果时给出已验证的源提交号")
+    parser.add_argument("--main", help="实查远端 main 完整提交号，推 main 本身复用 --expected")
+    parser.add_argument("--first", action="store_true", help="已确认首次创建同名远端分支，替代 --expected")
     args = parser.parse_args()
     report = dict(action=args.action, branch="", head="", upstream="", staged=0, unstaged=0,
                   untracked=0, mixed=0, conflicts=0, relation="unknown", outgoing=0,

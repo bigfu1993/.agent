@@ -213,6 +213,15 @@
     {"target":"D17","prompt":"已发布版本要撤回一次合并提交。","stage":"now","scope":"列主线父提交及重合并影响，确认范围"},
     {"target":"D17","prompt":"用户点击提交按钮后回退到表单。","stage":"skip","scope":"前端交互"},
     {"target":"D17","prompt":"把这个分支的 Git 改动提交到远端，其他任务先别动。","stage":"now","scope":"核全部待发提交与目标，发现范围扩大先停"},
-    {"target":"D17","prompt":"把这两份需求说明合并精简。","stage":"skip","scope":"文档合并"}
+    {"target":"D17","prompt":"把这两份需求说明合并精简。","stage":"skip","scope":"文档合并"},
+    {"target":"D17","prompt":"团队项目只有我开发，把 dev 上改好的内容推到远端。","stage":"now","scope":"单人可直用 dev，核同名后实际 pull，合最新远端 main，复验并回读"},
+    {"target":"D17","prompt":"项目两人开发，我的分支是 dev-li，当前在 dev-lin，把刚修的提交一下。","stage":"now","scope":"归属不符，保护已有改动，不在他人分支提交"},
+    {"target":"D17","prompt":"第一次把自己的 dev-li 发到远端，远端还没有同名分支。","stage":"now","scope":"实查首次不存在，仅免同名 pull，仍合最新 main，核新增历史和同名抢建"},
+    {"target":"D17","prompt":"远端查询超时，把 dev-li 按首发处理。","stage":"now","scope":"查询失败无法证明不存在，停止外写并重新核实"},
+    {"target":"D17","prompt":"本地 dev-li 已领先远端一个提交，推一下。","stage":"now","scope":"仍实际 pull 同名并合最新 main，核全部待发提交"},
+    {"target":"D17","prompt":"在 dev-li 反合过 dev，但刚有同事合入 dev，现在把我的代码合过去。","stage":"now","scope":"在本人分支重新反合最新目标并验证后才正合，反合不递归"},
+    {"target":"D17","prompt":"把 temp-check 映射成远端 dev-li 给同事看看。","stage":"now","scope":"临时分支只留本地，映射也不外发"},
+    {"target":"D17","prompt":"先完成需求分析，等我确认后再反合 test 到 dev-li。","stage":"later","scope":"此刻只分析，获准后在本人开发分支合入已核目标"},
+    {"target":"D17","prompt":"界面上有个叫 main 的标签页，请把两列合并。","stage":"skip","scope":"界面布局，不执行 Git 操作"}
   ]
 }

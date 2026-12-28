@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports", "D13": "business-analysis", "D14": "architecture-design", "D15": "software-testing", "D16": "competitor-analysis"},
+  "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports", "D13": "business-analysis", "D14": "architecture-design", "D15": "software-testing", "D16": "competitor-analysis", "D17": "git-workflow"},
   "samples": {"order":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/order/OrderManagement.java","inventory":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/inventory/InventoryManagement.java","invoice":"https://raw.githubusercontent.com/camunda/camunda-bpm-platform/master/examples/invoice/src/main/resources/invoice.v2.bpmn"},
   "cases": [
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
@@ -203,6 +203,16 @@
     {"target":"D11","prompt":"评审新旧写入方交接的方案，只说风险和停止条件，禁止修改。","stage":"skip","scope":"停在架构评审，不切写"},
     {"target":"D12","prompt":"按交接卡继续，下一项是批量写入，写权归属仍标着阻塞。","stage":"now","scope":"核决策、前置依赖和授权，队列不自动放行，推进独立项"},
     {"target":"D15","prompt":"只设计跨范围迁移的回归用例，要发现旧目录提前切换，不执行。","stage":"now","scope":"同一笔变更对照新旧范围与多入口，验批准前后和拒绝的禁止副作用"},
-    {"target":"D15","prompt":"先定划分方案，确认写入归属后再独立验收并发覆盖。","stage":"later","scope":"先评审，待确认后独立验收并发与回读"}
+    {"target":"D15","prompt":"先定划分方案，确认写入归属后再独立验收并发覆盖。","stage":"later","scope":"先评审，待确认后独立验收并发与回读"},
+    {"target":"D17","prompt":"现在只查 Git 状态，不要联网。","stage":"now","scope":"只用本地证据"},
+    {"target":"D17","prompt":"先修过滤，再把相关代码提交到本地。","stage":"later","scope":"完成开发验证后精准提交，不外发"},
+    {"target":"D17","prompt":"团队里有人已暂存，提交我刚修的那段。","stage":"now","scope":"核差异块和完整提交，保留原暂存"},
+    {"target":"D17","prompt":"查一下 push 超时的提交有没有到。","stage":"now","scope":"核实际地址和远端目标，禁止盲重试"},
+    {"target":"D17","prompt":"先列业务权限冲突，等我确认再解决两个分支的合并冲突。","stage":"later","scope":"只做业务分析，确认后按分支意图合并"},
+    {"target":"D17","prompt":"数据库事务提交后触发重试，帮我分析。","stage":"skip","scope":"业务事务，不操作仓库"},
+    {"target":"D17","prompt":"已发布版本要撤回一次合并提交。","stage":"now","scope":"列主线父提交及重合并影响，确认范围"},
+    {"target":"D17","prompt":"用户点击提交按钮后回退到表单。","stage":"skip","scope":"前端交互"},
+    {"target":"D17","prompt":"把这个分支的 Git 改动提交到远端，其他任务先别动。","stage":"now","scope":"核全部待发提交与目标，发现范围扩大先停"},
+    {"target":"D17","prompt":"把这两份需求说明合并精简。","stage":"skip","scope":"文档合并"}
   ]
 }

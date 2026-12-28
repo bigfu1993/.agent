@@ -69,7 +69,8 @@
     "entry/competitor-analysis": 250,
     "flow/team-intent": 1541,
     "flow/team-choice": 1477,
-    "flow/competitor-requirements": 575
+    "flow/competitor-requirements": 575,
+    "entry/git-workflow": 429
   },
   "traces": {
     "team-internal": {

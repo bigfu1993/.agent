@@ -15,6 +15,6 @@ description: 续接、收口、汇报检查与规则治理。
 
 ## 交回与维护
 
-- 核序号与阶段结论。跑 `sh scripts/check-final-report.sh <项目根> <草稿或->`，不可用手核。编号不切段，误报核版本、标题、围栏并复测原稿。
+- 开发收口核架构自查证据。核序号与阶段结论。跑 `sh scripts/check-final-report.sh <项目根> <草稿或->`，不可用手核。编号不切段，误报核版本、标题、围栏并复测原稿。
 - [检查器](scripts/check_skills.py) 用 `python3 -B scripts/check_skills.py --root .. --tokens --summary`。[用量与触发](references/regression.md)按需查。
 - 全量重编先核授权，分别改单源与共享头，比较相关依赖和无关产物。

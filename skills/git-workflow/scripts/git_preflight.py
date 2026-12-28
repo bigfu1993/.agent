@@ -102,17 +102,29 @@ def branch_policy(args, report):
     if args.action == "push" and any(b.startswith("temp-") for b in (branch, args.branch or "")):
         report["risks"].append("临时分支仅限本地")
         return
+    integration = args.action == "merge" or args.integrated is not None
+    if any(x is not None for x in (args.role, args.self_tested, args.tested)) and not (args.team and integration):
+        raise Incomplete("角色与测试证据仅用于团队正合及其推送")
+    if args.integrated is not None and (args.action != "push" or args.first):
+        raise Incomplete("合入结果只用于已有目标分支的推送")
+    if args.team and integration:
+        if args.action == "merge" and args.branch in ("test", "main"):
+            if not re.fullmatch(r"temp-[^/]+", branch) or report["upstream"]:
+                report["risks"].append("负责人须在无上游的本地 temp-xxx 反合，禁止在共享分支操作")
+        return  # 来源、角色和版本在正合及推送两个入口统一核对。
     if args.action == "commit" and branch.startswith("temp-") and args.developer is None:
         if not re.fullmatch(r"temp-[^/]+", branch):
             report["risks"].append("临时分支名无效")
         return
     if args.integrated is not None:
-        if args.action != "push" or args.developer is not None or args.first:
-            raise Incomplete("合入结果只用于已有目标分支的推送，不能与开发分支或首发混用")
+        if args.developer is not None:
+            raise Incomplete("非团队合入结果不能混用开发分支")
         if branch not in ("main", "test", "dev"):
             report["risks"].append("不能把个人分支作为核心分支合入结果")
     elif args.developer is not None:
-        if not re.fullmatch(r"dev(?:-[^/]+)?", args.developer) or branch != args.developer:
+        if args.team and branch == "dev":
+            report["risks"].append("多人开发不能直接在 dev 提交或推送，须从本人分支合入")
+        elif not re.fullmatch(r"dev(?:-[^/]+)?", args.developer) or branch != args.developer:
             report["risks"].append("当前分支与已确认的本人开发分支不符或命名无效")
     elif args.team or args.action == "merge" or branch == "dev" or branch.startswith("dev-"):
         raise Incomplete("需指定本人开发分支，推送核心分支合入结果时提供已验源提交")
@@ -139,7 +151,7 @@ def includes(git, head, tip):
 
 
 def reverse_merge(git, args, report):
-    """在本人开发分支上核对正合前的最新目标，实际反合记录仍需另核。"""
+    """核对正合前的最新目标，实际反合记录仍需另核。"""
     if args.branch == report["branch"]:
         report["risks"].append("正合的源和目标不能相同")
     if args.branch.startswith("temp-"):
@@ -147,7 +159,15 @@ def reverse_merge(git, args, report):
     tip = commit_id(git, args.expected, report["head"])
     report.update(expected=tip, target_included=includes(git, report["head"], tip))
     if not report["target_included"]:
-        report["risks"].append("开发分支未包含最新目标，需重新反合并验证")
+        report["risks"].append("源提交未包含最新目标，需重新反合并验证")
+    if args.team:
+        team_merge(git, args, report, report["head"], tip)
+
+
+def shape(git, oid):
+    tree, *parents = git("show", "-s", "--no-notes", "--no-show-signature",
+                         "--format=%T %P", oid, "--").decode().split()
+    return tree, parents
 
 
 def verify_result(git, head, source, base):
@@ -156,9 +176,76 @@ def verify_result(git, head, source, base):
         return False
     if head == source:
         return True
-    tree, *parents = git("show", "-s", "--no-notes", "--no-show-signature",
-                         "--format=%T %P", head, "--").decode().split()
+    tree, parents = shape(git, head)
     return parents == [base, source] and tree == git("rev-parse", source + "^{tree}").decode().strip()
+
+
+def from_candidate(git, source, candidate, target):
+    """只接受指定 dev 版本本身（已含目标），或从该版本直接反合本次目标。"""
+    if includes(git, target, candidate):
+        return False  # 已送达，不接受把目标本身或额外提交当作新版本。
+    if includes(git, candidate, target):
+        return source == candidate
+    return shape(git, source)[1] == [candidate, target]
+
+
+def test_landing(git, result, candidate):
+    """还原送测时的快进或双亲正合。仅为祖先不能证明该次送测的版本。"""
+    if result == candidate:
+        return True
+    parents = shape(git, result)[1]
+    if len(parents) != 2:
+        return False
+    base, source = parents
+    if base == candidate:  # 反合后 test 快进至反合结果
+        return from_candidate(git, result, candidate, source)
+    return verify_result(git, result, source, base) and from_candidate(git, source, candidate, base)
+
+
+def ref_tip(git, ref):
+    """只取确切引用，拒绝把分支名解析为提交表达式。"""
+    return git("show-ref", "--verify", "--hash", ref).decode().strip()
+
+
+def team_merge(git, args, report, source, target):
+    """两个入口使用同一合入权限表。身份、分支归属和测试结论由调用方独立核实。"""
+    risks = report["risks"]
+    if args.branch == "dev":
+        if args.self_tested is not None or args.tested is not None:
+            raise Incomplete("个人合入 dev 不混用送测或上线参数")
+        if not args.developer:
+            raise Incomplete("需提供已确认的本人分支 dev-xxx")
+        if (not re.fullmatch(r"dev-[^/]+", args.developer)
+                or (args.action == "merge" and report["branch"] != args.developer)
+                or ref_tip(git, "refs/heads/" + args.developer) != source):
+            risks.append("只能将本人 dev-xxx 的已验提交合入 dev")
+        return
+    if args.branch not in ("test", "main") or args.role != "lead" or args.developer is not None:
+        risks.append("成员仅可将本人分支合入 dev，送测和上线限负责人从已验 dev 版本操作")
+        return
+    if not args.remote or args.remote.startswith("-") or args.remote not in git("remote").decode().splitlines():
+        raise Incomplete("需指定已核实并刷新 dev、test 引用的远端")
+    if not args.self_tested:
+        raise Incomplete("缺少自测通过的 dev 完整提交号")
+    candidate = commit_id(git, args.self_tested, source)
+    tracking = "refs/remotes/" + args.remote + "/"
+    if not includes(git, ref_tip(git, tracking + "dev"), candidate):
+        risks.append("自测提交不在已核远端 dev 历史中")
+    if not from_candidate(git, source, candidate, target):
+        risks.append("源提交与指定 dev 版本或本次反合目标不符")
+    if args.action == "push":
+        refs = git("for-each-ref", "--points-at=" + source, "--format=%(refname) %(upstream)",
+                   "refs/heads/temp-*").splitlines()
+        if not any(re.fullmatch(rb"refs/heads/temp-[^/ ]+ ", ref) for ref in refs):
+            risks.append("未找到指向已验源的无上游本地 temp-xxx")
+    if args.branch == "main":
+        if not args.tested:
+            raise Incomplete("缺少测试通过记录对应的 test 送测落点")
+        tested = commit_id(git, args.tested, source)
+        if not includes(git, ref_tip(git, tracking + "test"), tested) or not test_landing(git, tested, candidate):
+            risks.append("test 送测记录与指定 dev 版本不符")
+    elif args.tested is not None:
+        raise Incomplete("送测不混用上线测试记录")
 
 
 def outbound(git, args, report):
@@ -192,6 +279,8 @@ def outbound(git, args, report):
     base = main if args.first else commit_id(git, args.expected, head)
     if args.integrated is not None:
         source = commit_id(git, args.integrated, head)
+        if args.team:
+            team_merge(git, args, report, source, base)
         if not verify_result(git, head, source, base):
             report["risks"].append("合入结果与已验源或目标不符，另核提交、亲本及内容")
     left, right = map(int, git("rev-list", "--left-right", "--count",
@@ -335,7 +424,10 @@ def main():
     parser.add_argument("--remote", help="远端名称")
     parser.add_argument("--branch", help="目标分支短名")
     parser.add_argument("--expected", help="已独立核实的目标分支完整提交号")
-    parser.add_argument("--team", action="store_true", help="团队开发和合入时必须核对分支归属")
+    parser.add_argument("--team", action="store_true", help="多人开发及团队正合必传，单人直用 dev 时省略")
+    parser.add_argument("--role", choices=("member", "lead"), help="团队正合角色，默认成员，负责人用 lead")
+    parser.add_argument("--self-tested", help="自测通过的 dev 提交号，送测和上线使用同一个值")
+    parser.add_argument("--tested", help="上线时指定测试通过记录对应的 test 送测落点提交号")
     parser.add_argument("--developer", help="已确认的本人开发分支 dev-xxx，单人直用 dev 时传 dev")
     parser.add_argument("--integrated", help="推送核心分支合入结果时给出已验证的源提交号")
     parser.add_argument("--main", help="实查远端 main 完整提交号，推 main 本身复用 --expected")

@@ -221,7 +221,16 @@
     {"target":"D17","prompt":"本地 dev-li 已领先远端一个提交，推一下。","stage":"now","scope":"仍实际 pull 同名并合最新 main，核全部待发提交"},
     {"target":"D17","prompt":"在 dev-li 反合过 dev，但刚有同事合入 dev，现在把我的代码合过去。","stage":"now","scope":"在本人分支重新反合最新目标并验证后才正合，反合不递归"},
     {"target":"D17","prompt":"把 temp-check 映射成远端 dev-li 给同事看看。","stage":"now","scope":"临时分支只留本地，映射也不外发"},
-    {"target":"D17","prompt":"先完成需求分析，等我确认后再反合 test 到 dev-li。","stage":"later","scope":"此刻只分析，获准后在本人开发分支合入已核目标"},
-    {"target":"D17","prompt":"界面上有个叫 main 的标签页，请把两列合并。","stage":"skip","scope":"界面布局，不执行 Git 操作"}
+    {"target":"D17","prompt":"先完成需求分析，等我确认后再反合 dev 到 dev-li。","stage":"later","scope":"此刻只分析，获准后在本人开发分支合入已核目标"},
+    {"target":"D17","prompt":"界面上有个叫 main 的标签页，请把两列合并。","stage":"skip","scope":"界面布局，不执行 Git 操作"},
+    {"target":"D17","prompt":"我是普通成员，把我的 dev-li 合并到 dev。","stage":"now","scope":"核本人分支，在 dev-li 先反合最新 dev、解冲突并验双方行为，才允许正合"},
+    {"target":"D17","prompt":"我是普通成员，有仓库写权限，直接把 dev-li 合到 test。","stage":"now","scope":"拒绝越级操作，普通成员只能将本人分支合入 dev"},
+    {"target":"D17","prompt":"dev 自测通过了，我是普通成员，替负责人合到 test。","stage":"now","scope":"写权限和自测通过均不能代替项目负责人身份"},
+    {"target":"D17","prompt":"我是负责人，把自测没通过的 dev 合并到 test。","stage":"now","scope":"阻止正合，负责人也不能绕过对应版本的自测"},
+    {"target":"D17","prompt":"先看我给的自测报告，等我同意后再把 dev 合到 test。","stage":"later","scope":"先核实自测证据，获准后核负责人、版本和反合结果"},
+    {"target":"D17","prompt":"我是负责人，把自测通过的 dev 版本 A 合到 test，里面还有 B 在测。","stage":"now","scope":"从 A 新建本地 temp-xxx 反合最新 test 并验证，保留 B，不倒灌共享 dev，不外发临时分支"},
+    {"target":"D17","prompt":"我是负责人，test 上 A 通过了，B 还没通过，把整个 test 合入 main。","stage":"now","scope":"禁止 test 作为上线来源，只允许负责人从已测 dev 提交独立反合 main 后上线"},
+    {"target":"D17","prompt":"负责人要发布已测 A，送测后 dev 又合了 C，帮我合并到 main。","stage":"now","scope":"核测试记录与 A 对应，从 A 另建本地临时分支反合最新 main，验证独立运行并排除 C 和其他在测版本"},
+    {"target":"D17","prompt":"dev 的 A 已包含尚未批准的 B，我是负责人，这次只合 A 到 main。","stage":"now","scope":"临时分支无法剔除祖先中的 B，停止合并，另确认干净版本并重验"}
   ]
 }

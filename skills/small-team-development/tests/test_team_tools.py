@@ -176,7 +176,7 @@ class TeamToolsTests(unittest.TestCase):
                 run.assert_called_once()
                 self.assertIn("验收证据写入失败", errors.getvalue())
 
-    def test_scoped_git_does_not_hide_outside_changes_on_full_check(self):
+    def init_repo(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
 
@@ -187,6 +187,157 @@ class TeamToolsTests(unittest.TestCase):
             )
 
         git("init", "-q", "--template=")
+        return git
+
+    def seed(self, entries):
+        git = self.init_repo()
+        for name, data in entries.items():
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data if isinstance(data, bytes) else data.encode())
+        git("add", ".")
+        git("commit", "-qm", "base")
+        return git
+
+    def audit(self, *args, code=0):
+        result = self.invoke("change_scope.py", "--repo", self.root, "--audit", *args, code=code)
+        return result.stderr if code else json.loads(result.stdout)
+
+    def test_audit_counts_endpoints_and_untracked_once(self):
+        git = self.seed({"src/a.ts": "start\n", "note.md": "one\n", "image.bin": b"\x00ab"})
+        (self.root / "src/a.ts").write_bytes(b"staged\n")
+        git("add", "src")
+        for name, data in {"src/a.ts": b"last\nline", "src/\tnew\n.ts": b"x",
+                           "image.bin": b"\x00abcd", "note.md": b"two\n",
+                           "-": b"a\nb", "other.bin": b"x\x00z"}.items():
+            (self.root / name).write_bytes(data)
+        index = self.root / ".git/index"
+        previous = index.read_bytes()
+        result = self.audit()
+        self.assertEqual(previous, index.read_bytes())
+        self.assertEqual(result["files"], 6)
+        totals = result["totals"]
+        self.assertEqual(totals["code.lines"], {"added": 3, "deleted": 1, "net": 2})
+        self.assertEqual(totals["other.lines"]["added"], 2)
+        self.assertEqual(totals["other.bytes"], {"added": 8, "deleted": 3, "net": 5})
+        self.assertEqual(totals["docs.lines"]["net"], 0)
+        self.assertEqual(self.audit("--path", "src")["files"], 2)
+        git("add", ".")
+        self.assertEqual(self.audit()["totals"], totals)
+
+    def test_category_and_whitespace_hints(self):
+        self.seed({"main.ts": "let i=1;\n"})
+        (self.root / "main.ts").write_text("   let i=1;\n")
+        for name in ("lib.test.js", "test_x.py", "admin-mock/sample.ts", "x.generated.ts",
+                     "migrations/v2.sql", "scripts/go.py", "static/items.json"):
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"row\n")
+        result = self.audit()
+        self.assertEqual(result["whitespace_candidates"]["sample"], ["main.ts"])
+        self.assertEqual(result["totals"]["tests.lines"]["net"], 2)
+        for key in ("mock", "generated", "migration", "tools", "static"):
+            self.assertEqual(result["totals"][key + ".lines"]["net"], 1)
+
+    def test_moves_and_compatibility_shim(self):
+        git = self.seed({"old.ts": "export const value = 2\n", "a.bin": b"\0one"})
+        for old, new in [("old.ts", "new.ts"), ("a.bin", "b.bin")]:
+            (self.root / old).rename(self.root / new)
+        result = self.audit()
+        self.assertEqual(result["moves"]["count"], 2)
+        self.assertEqual(result["totals"], {})
+        git("add", ".")
+        self.assertEqual(self.audit()["totals"], {})
+        (self.root / "old.ts").write_bytes(b"export * from './new'\n")
+        report = self.audit()
+        self.assertNotIn("old.ts", report["removed"]["sample"])
+        self.assertEqual(report["totals"]["code.lines"]["added"], 1)
+        self.assertEqual(report["moves"]["count"], 2)
+
+    def test_dynamic_reference_outside_scope_and_rollback(self):
+        self.seed({"src/old.ts": "export const OldApi = 3",
+                   "tests/guard.ts": "import {OldApi} from '../src/old'",
+                   "router.ts": "lazy(() => import('./src/old'))",
+                   "config.json": '["src/old.ts"]', "scripts/build.js": "readFile('src/old.ts')",
+                   "docs/history.md": "OldApi", "restore.ts": "fallback('OldApi')",
+                   "implicit.ts": "fetch('o' + 'ld')"})
+        (self.root / "src/old.ts").unlink()
+        report = self.audit("--path", "src", "--old", "OldApi", "--old", "missing")
+        self.assertEqual(report["files"], 1)
+        refs = report["references"]
+        self.assertEqual(refs["src/old.ts"]["sample"], ["config.json", "scripts/build.js"])
+        self.assertIn("router.ts", refs["old"]["sample"])
+        self.assertEqual(refs["OldApi"]["sample"], ["docs/history.md", "restore.ts", "tests/guard.ts"])
+        self.assertEqual(refs["missing"]["count"], 0)
+        self.assertIn("兼容与回退", report["manual_review"])
+        self.assertIn("动态及外部依赖", report["manual_review"])
+        self.assertNotIn("readFile(", json.dumps(report))
+
+    def test_history_isolated_from_worktree_and_newer_head(self):
+        git = self.seed({"mod.ts": "old\n", "data.txt": "111"})
+        (self.root / "mod.ts").write_bytes(b"new\nadded\n")
+        git("commit", "-qam", "next")
+        (self.root / "mod.ts").write_bytes(b"PRIVATE-HEAD")
+        git("commit", "-qam", "last")
+        (self.root / ".gitattributes").write_bytes(b"*.ts -diff\n")
+        (self.root / "extra.ts").write_bytes(b"PRIVATE-WORKTREE")
+        report = self.audit("--since", "HEAD~2", "--until", "HEAD~1", "--old", "PRIVATE")
+        self.assertEqual(report["references"]["PRIVATE"]["count"], 0)
+        self.assertEqual(report["totals"], {"code.lines": {"added": 2, "deleted": 1, "net": 1}})
+        self.assertEqual(report["files"], 1)
+        self.assertEqual(self.audit("--since", "HEAD", "--until", "HEAD")["files"], 0)
+
+    def test_cross_module_duplicate_excludes_fixtures_and_imports(self):
+        block = "".join(f"const secretName{i} = validate(input[{i}]);\n" for i in range(6))
+        imports = "".join(f"import {{thing{i}}} from './path{i}';\n" for i in range(6))
+        self.seed({"other.ts": block, "tests/helper.ts": block, "generated/copy.ts": block,
+                   "imports.ts": imports, "old.ts": block.replace("input", "another")})
+        (self.root / "new.ts").write_text(block + imports)
+        result = self.audit("--path", "new.ts")
+        self.assertEqual(result["similar"]["sample"], [["new.ts", 1, "other.ts", 1]])
+        self.assertNotIn("secretName", json.dumps(result))
+
+    def test_relative_cycle_through_lazy_load_after_move(self):
+        git = self.seed({"old.ts": "import './dir'\n", "dir/index.ts": "export * from '../c.js'",
+                         "c.ts": "const lazy = import('./new')"})
+        git("mv", "old.ts", "new.ts")
+        result = self.audit()
+        self.assertEqual(result["cycles"]["sample"], [["new.ts", "dir/index.ts", "c.ts", "new.ts"]])
+        (self.root / "c.ts").write_bytes(b"// import './new'\nimport type { New } from './new'\n")
+        self.assertEqual(self.audit()["cycles"]["count"], 0)
+
+    def test_bulk_removals_keep_counts_and_requested_samples(self):
+        files = {f"src/Legacy{i}.ts": "old" for i in range(8)}
+        files.update({f"ref{i}.md": "Legacy1 Legacy2" for i in range(15)})
+        git = self.seed(files)
+        git("rm", "-qr", "src")
+        report = self.audit("--old", "Legacy1")
+        self.assertEqual(report["auto_reference_counts"]["Legacy2"], 15)
+        self.assertEqual(report["auto_reference_counts"]["src/Legacy2.ts"], 0)
+        self.assertEqual(report["references"]["Legacy1"]["count"], 15)
+        self.assertEqual(len(report["references"]["Legacy1"]["sample"]), 12)
+
+    def test_unknown_coverage_and_no_symlink_follow(self):
+        self.seed({"one.md": "one", "input.txt": b"a\x00x", "bad": b"\xff", "large.ts": b"x" * (1024 * 1024 + 1)})
+        (self.root / "ln").symlink_to(self.root / "one.md")
+        result = self.audit("--old", "one")
+        self.assertEqual(result["skipped"]["sample"], ["bad", "input.txt", "large.ts", "ln"])
+        self.assertEqual(result["references"]["one"]["sample"], ["one.md"])
+
+    def test_fail_closed_for_unknown_and_sparse_inputs(self):
+        git = self.seed({"one.md": "one"})
+        self.assertIn("--since", self.audit("--until", "HEAD", code=2))
+        self.assertIn("--old", self.audit("--old", " ", code=2))
+        self.audit("--since", "no-such-commit", code=128)
+        git("update-index", "--skip-worktree", "one.md")
+        self.assertIn("稀疏", self.audit(code=1))
+        self.assertEqual(self.audit("--since", "HEAD", "--until", "HEAD")["files"], 0)
+        git("update-index", "--no-skip-worktree", "one.md")
+        git("rm", "--cached", "-q", "one.md")
+        self.assertIn("重建", self.audit(code=1))
+
+    def test_scoped_git_does_not_hide_outside_changes_on_full_check(self):
+        git = self.init_repo()
         target = self.root / "src"
         target.mkdir()
         (target / "a").write_bytes(b"base\n")

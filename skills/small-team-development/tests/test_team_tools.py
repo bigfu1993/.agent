@@ -244,6 +244,169 @@ class TeamToolsTests(unittest.TestCase):
         result = self.invoke("change_scope.py", "--repo", self.root, "--audit", *args, code=code)
         return result.stderr if code else json.loads(result.stdout)
 
+    def boundaries(self, rules, *args, code=0):
+        """保留非零退出时的结构化诊断，避免只检查退出码。"""
+        self.card.write_text(json.dumps(rules))
+        result = self.invoke("change_scope.py", "--repo", self.root, "--audit",
+                             "--boundaries", self.card, *args, code=code)
+        return json.loads(result.stdout)["boundaries"]
+
+    def test_boundary_policy_rejects_unknown_and_empty_inputs(self):
+        self.seed({"x/a.ts": "export {}"})
+        for payload in ('{}', '{"modules":{"x":{}},"tables":["app.Orders"]}',
+                        '{"modules":{"x":{"alow":[]}}}', '{"modules":{"x":{},"x":{}}}',
+                        '{"modules":{"x":{"allow":["y"]}}}', '{"modules":{"../x":{}}}',
+                        '{"modules":{"x":{},"x/y":{}}}', '{"modules":{"x":{}},"watch":"secret"}'):
+            self.card.write_text(payload)
+            result = self.invoke("change_scope.py", "--repo", self.root, "--audit",
+                                 "--boundaries", self.card, code=1)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("规则", result.stderr)
+        self.card.write_text('{"modules":{"x":{}}}')
+        with patch.dict(os.environ, SKILL_TYPESCRIPT=""):
+            self.assertIn("SKILL_TYPESCRIPT", self.audit("--boundaries", self.card, code=1))
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_boundaries_include_unchanged_callers_types_alias_and_lazy(self):
+        self.seed({"src/a/index.ts": """import {type T} from '@/b/internal.js'
+export type {X} from '../b/internal'
+const sample = "import('../b/internal')" // import('../b/internal')
+const later = () => import('../b')
+export const value = 1
+""", "src/b/index.ts": "import {value} from '../a'; export {value}",
+                   "src/b/internal.ts": "export type T = number; export type X = string"})
+        rules = {"aliases": {"@/": "src"}, "modules": {
+            "src/a": {"allow": ["src/b"]}, "src/b": {"allow": [], "public": ["index.ts"]}}}
+        report = self.boundaries(rules, "--path", "nothing", code=1)
+        self.assertEqual(report["files"], 3)
+        self.assertEqual(report["edges"], {"static": 1, "type": 2, "lazy": 1})
+        self.assertEqual(report["violations"]["count"], 3)
+        self.assertEqual([hit[:3] for hit in report["violations"]["sample"]],
+                         [["direction", "src/b/index.ts", 1], ["private", "src/a/index.ts", 1],
+                          ["private", "src/a/index.ts", 2]])
+        self.assertEqual(report["static_cycles"]["count"], 0)
+        self.assertEqual(report["lazy_cycles"]["count"], 2)
+        self.assertNotIn("sample =", json.dumps(report))
+        self.assertNotIn("boundaries", self.audit())
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_writers_and_dynamic_gaps_are_not_permission_verdicts(self):
+        self.seed({"mock/a.ts": """state.status = 'PRIVATE_VALUE'
+if (state.status === 'PRIVATE_VALUE') use(state.status)
+db.query('UPDATE app.orders SET done = true')
+db.query('SELECT id FROM app.orders FOR UPDATE')
+db.query('UPDATE app.orders_log SET done = true')
+""", "app/b.ts": """state['status'] ??= next
+db.query(`INSERT INTO app.orders(id) VALUES (${id})`)
+db.query(`DELETE FROM app.${name} WHERE id=$1`)
+const load = import('./' + suffix)
+items.push(row)
+""", "app/c.ts": "const doc = 'UPDATE app.orders SET done=true'"})
+        rules = {"modules": {"mock": {}, "app": {}}, "watch": ["state.status", "items"],
+                 "tables": ["app.orders"]}
+        report = self.boundaries(rules, code=1)
+        self.assertEqual(report["violations"]["count"], 0)
+        self.assertEqual(report["gaps"]["count"], 2)
+        self.assertEqual(report["writers"]["state.status"]["count"], 2)
+        self.assertEqual(report["writers"]["items"]["count"], 1)
+        self.assertEqual(report["writers"]["sql:app.orders"]["count"], 2)
+        self.assertEqual(report["writers"]["sql:app.orders"]["modules"], ["app", "mock"])
+        self.assertNotIn("PRIVATE_VALUE", json.dumps(report))
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_snapshot_boundaries_report_coverage_and_keep_history_isolated(self):
+        self.seed({"a/main.ts": "import {x} from '../b/api'; state.count++",
+                   "b/api.ts": "export const x = 2"})
+        rules = {"modules": {"a": {"allow": ["b"]}, "b": {"public": ["api.ts"]}},
+                 "watch": ["state.count"]}
+        (self.root / "a/main.ts").write_text("import '../b/missing';\n")
+        (self.root / "b/too-big.ts").write_bytes(b" " * (1024 * 1024 + 1))
+        (self.root / "b/bad.ts").write_bytes(b"const =")
+        (self.root / "b/link.ts").symlink_to(self.root / "a/main.ts")
+        index = self.root / ".git/index"
+        original = index.read_bytes()
+        report = self.boundaries(rules, code=1)
+        self.assertEqual({item[0] for item in report["gaps"]["sample"]},
+                         {"skipped", "syntax", "unresolved"})
+        self.assertEqual(report["gaps"]["count"], 4)
+        self.assertEqual(original, index.read_bytes())
+        old = self.boundaries(rules, "--since", "HEAD", "--until", "HEAD")
+        self.assertEqual(old["violations"]["count"] + old["gaps"]["count"], 0)
+        self.assertEqual(old["writers"]["state.count"]["count"], 1)
+        self.assertEqual(old["edges"]["static"], 1)
+        self.assertTrue(self.boundaries({"modules": {"wrong": {}}}, code=1)["gaps"]["count"])
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_extension_families_and_type_edges_are_distinct(self):
+        self.seed({"a/use.ts": """import '../b/x.mjs'
+import '../b/x.cjs'
+import type {X} from '../b/types'
+type Other = import('../b/x.mjs').Value
+export {type X} from '../b/types'
+""", "b/x.ts": "export {}", "b/x.mts": "export type Value = string",
+                   "b/x.cts": "export {}", "b/types.d.ts": "export type X = boolean"})
+        report = self.boundaries({"modules": {"a": {}, "b": {"public": ["x.ts", "types.d.ts"]}}}, code=1)
+        self.assertEqual(report["gaps"]["count"], 0)
+        self.assertEqual(report["edges"], {"static": 2, "type": 3, "lazy": 0})
+        self.assertEqual([v[-1] for v in report["violations"]["sample"]], ["b/x.mts", "b/x.cts", "b/x.mts"])
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_unknown_imports_are_not_proven_contract_breaches(self):
+        self.seed({"a/main.ts": """const fn = (require: any) => require('../b/private')
+import '@/b/private'
+import 'react'
+""", "b/private.ts": "export {}"})
+        report = self.boundaries({"modules": {"a": {}, "b": {"public": []}}}, code=1)
+        self.assertEqual(report["violations"]["count"], 0)
+        self.assertEqual(report["bare_imports"], 1)
+        self.assertEqual({v[0] for v in report["gaps"]["sample"]}, {"alias", "shadowed-require"})
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_require_and_sql_forms_are_not_silently_dropped(self):
+        self.seed({"a/main.ts": """(require)('../b/impl')
+module.require('../b/impl')
+db.query('UPDATE ONLY app.orders SET done = true')
+db.query('DELETE FROM app.orders;')
+db.query(`UPDATE ONLY ${name} SET done = true`)
+""", "b/impl.ts": "export {}"})
+        report = self.boundaries({"modules": {"a": {"allow": []}, "b": {}},
+                                  "tables": ["app.orders"]}, code=1)
+        self.assertEqual(report["violations"]["count"], 2)
+        self.assertEqual(report["gaps"]["sample"], [["sql-review", "a/main.ts", 5]])
+        self.assertEqual(report["writers"]["sql:app.orders"]["count"], 2)
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_cycles_and_same_table_writes_alone_do_not_fail(self):
+        self.seed({"a/index.ts": """import '../b'
+db.query('UPDATE app.flags SET visible = true')
+""", "b/index.ts": """import '../a'
+db.query('UPDATE app.flags SET enabled = true')
+"""})
+        rules = {"modules": {"a": {}, "b": {}}, "tables": ["app.flags"]}
+        report = self.boundaries(rules)
+        self.assertEqual(report["violations"]["count"] + report["gaps"]["count"], 0)
+        self.assertEqual(report["static_cycles"]["count"], 2)
+        self.assertEqual(report["lazy_cycles"]["count"], 0)
+        self.assertEqual(report["writers"]["sql:app.flags"]["modules"], ["a", "b"])
+        rules["modules"]["b"]["public"] = []
+        blocked = self.boundaries(rules, code=1)
+        self.assertEqual(blocked["violations"]["sample"], [["private", "a/index.ts", 1, "static", "b/index.ts"]])
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_explicit_directory_cannot_resolve_to_sibling_file(self):
+        self.seed({"a/main.js": "require('../b/')", "b.js": "", "b/index.js": ""})
+        report = self.boundaries({"modules": {"a": {"allow": []}, "b": {}}}, code=1)
+        self.assertEqual(report["violations"]["sample"], [["direction", "a/main.js", 1, "static", "b/index.js"]])
+        self.assertEqual(report["outside"]["count"], 0)
+
+    @unittest.skipUnless(os.getenv("SKILL_TYPESCRIPT"), "需显式指定受信 TypeScript")
+    def test_local_module_is_not_a_proven_commonjs_dependency(self):
+        self.seed({"a/main.js": "function f(module) { module.require('../b/private') }",
+                   "b/private.js": ""})
+        report = self.boundaries({"modules": {"a": {}, "b": {"public": []}}}, code=1)
+        self.assertEqual(report["violations"]["count"], 0)
+        self.assertEqual(report["gaps"]["sample"], [["shadowed-require", "a/main.js", 1]])
+
     def test_audit_counts_endpoints_and_untracked_once(self):
         git = self.seed({"src/a.ts": "start\n", "note.md": "one\n", "image.bin": b"\x00ab"})
         (self.root / "src/a.ts").write_bytes(b"staged\n")

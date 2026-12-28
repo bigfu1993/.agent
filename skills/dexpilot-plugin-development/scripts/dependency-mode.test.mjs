@@ -72,14 +72,14 @@ test('生产拒绝同名不同版本包', t => {
 test('生产拒绝链接到相邻源码', t => {
   const f = fixture(t);
   rmSync(f.installed[0], { recursive: true });
-  symlinkSync(f.local[0], f.installed[0], 'dir');
+  symlinkSync(f.local[0], f.installed[0], process.platform === 'win32' ? 'junction' : 'dir');
   assert.throws(() => dependencyMode(f.root, { env: {} }), /node_modules/);
 });
 test('允许 pnpm 在本仓 node_modules 内的正常符号链接', t => {
   const f = fixture(t), target = join(f.root, 'node_modules/.pnpm/sdk/node_modules/@dexpilot/plugin-sdk');
   f.write(join(target, 'package.json'), { name: f.names[0], version: '1.0.0' });
   rmSync(f.installed[0], { recursive: true });
-  symlinkSync(target, f.installed[0], 'dir');
+  symlinkSync(target, f.installed[0], process.platform === 'win32' ? 'junction' : 'dir');
   assert.equal(dependencyMode(f.root, { env: {} }).mode, 'registry');
 });
 test('本地缺失生成入口时失败而非回退 registry', t => {

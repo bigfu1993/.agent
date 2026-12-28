@@ -33,7 +33,7 @@ class BlindScoreTests(unittest.TestCase):
             cmd = [sys.executable, "-B", HERE / "scripts/check_skills.py", "--root",
                    HERE.parent, "--blind-scores", path, "--strict-quality"]
             def check(expected):
-                p = subprocess.run(cmd, input=json.dumps(self.grades), text=True,
+                p = subprocess.run(cmd, input=json.dumps(self.grades), encoding="utf-8",
                                    capture_output=True, timeout=10)
                 self.assertEqual(p.returncode, 0 if expected else 1, p.stderr)
                 self.assertIs(json.loads(p.stdout)["quality_ok"], expected)
@@ -138,16 +138,16 @@ class BlindScoreTests(unittest.TestCase):
             rubric.write_text(json.dumps(self.rules))
             cmd = [sys.executable, "-B", HERE / "scripts/check_skills.py",
                    "--root", HERE.parent, "--blind-scores", rubric]
-            passed = subprocess.run(cmd, text=True, input=json.dumps(self.grades),
+            passed = subprocess.run(cmd, encoding="utf-8", input=json.dumps(self.grades),
                                     capture_output=True, timeout=10)
             self.assertEqual(passed.returncode, 0, passed.stderr)
             self.assertEqual(json.loads(passed.stdout)["cases"], 2)
             for bad in ('{"private":1,"private":2}', '{"private":', '[]'):
-                p = subprocess.run(cmd, text=True, input=bad, capture_output=True, timeout=10)
+                p = subprocess.run(cmd, encoding="utf-8", input=bad, capture_output=True, timeout=10)
                 self.assertNotEqual(p.returncode, 0)
                 self.assertFalse(p.stdout)
                 self.assertNotIn("private", p.stderr)
-            p = subprocess.run([*cmd, "--tokens"], text=True, input=json.dumps(self.grades),
+            p = subprocess.run([*cmd, "--tokens"], encoding="utf-8", input=json.dumps(self.grades),
                                capture_output=True, timeout=10)
             self.assertNotEqual(p.returncode, 0)
 
@@ -273,7 +273,7 @@ class SessionTests(unittest.TestCase):
             doc = refs / "engineering.md"
             def select(*labels):
                 return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
-                    "--root", tmp, *labels], capture_output=True, text=True, timeout=10)
+                    "--root", tmp, *labels], capture_output=True, encoding="utf-8", timeout=10)
             doc.write_text("## 1. A\nfirst\n\n## 2. B\nsecond\n")
             first = select("--sections", "1", "--seen")
             self.assertEqual(first.returncode, 0, first.stderr)
@@ -382,7 +382,7 @@ class SessionTests(unittest.TestCase):
         def read(*args):
             return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
                                    "--root", HERE.parent, "--sections", *args],
-                                  capture_output=True, text=True, timeout=10)
+                                  capture_output=True, encoding="utf-8", timeout=10)
         base = read("批次")
         self.assertNotIn("## 7.", base.stdout)
         with_backend = read("批次", "7", *base.stdout.splitlines()[0].split())
@@ -407,7 +407,7 @@ class SessionTests(unittest.TestCase):
             def read(*args):
                 return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
                                        "--root", tmp, "--sections", *args],
-                                      capture_output=True, text=True, timeout=10)
+                                      capture_output=True, encoding="utf-8", timeout=10)
             doc.write_text("".join(f"## {i}. A\nline{i}\n" for i in range(1, 8)))
             first = read("常规")
             marker, text = first.stdout.split("\n", 1)
@@ -431,7 +431,7 @@ class SessionTests(unittest.TestCase):
         def select(*args):
             return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
                                    "--root", HERE.parent, "--sections", *args],
-                                  capture_output=True, text=True, timeout=20)
+                                  capture_output=True, encoding="utf-8", timeout=20)
         result = select("2", "长流程审批")
         self.assertEqual(result.returncode, 0)
         headings = [line for line in result.stdout.splitlines() if line.startswith("## ")]
@@ -495,7 +495,7 @@ class BudgetTests(unittest.TestCase):
         for value in (None, {}, dict(input_tokens=True, cached_input_tokens=0, output_tokens=1)):
             with self.assertRaises(ValueError):
                 budget.usage_totals(value)
-        for raw in ('{"secret":"sentinel"', '["sentinel"]', '{"type":"event_msg"}',
+        for raw in ('{"secret":"<sentinel>"', '["sentinel"]', '{"type":"event_msg"}',
                     '{"type":"sentinel","type":"sentinel"}'):
             with self.assertRaises(ValueError) as err:
                 budget.session_metrics([raw], "last", len)
@@ -539,7 +539,7 @@ class BudgetTests(unittest.TestCase):
                    snapshot(11), snapshot(11), event("task_complete", turn_id="never-reveal")]
         proc = subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
                                "--root", HERE.parent, "--session", "last", "--summary"],
-                              input="\n".join(map(json.dumps, records)), text=True,
+                              input="\n".join(map(json.dumps, records)), encoding="utf-8",
                               capture_output=True, timeout=40)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("never-reveal", proc.stderr + proc.stdout)
@@ -625,7 +625,7 @@ class BudgetTests(unittest.TestCase):
     def invoke(self, *args, payload=""):
         proc = subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",
                                "--root", HERE.parent, *args], input=payload,
-                              text=True, capture_output=True, timeout=40)
+                              encoding="utf-8", capture_output=True, timeout=40)
         self.assertEqual(proc.returncode, 1, proc.stderr)
         report = json.loads(proc.stdout)
         self.assertFalse(report["ok"])

@@ -375,4 +375,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows 重定向时可能使用本机代码页，统一 CLI 的 JSON 和工程选段。
+    if sys.platform == "win32":
+        for stream in (sys.stdin, sys.stdout, sys.stderr):
+            if stream is not None and not stream.isatty():
+                stream.reconfigure(encoding="utf-8")
     sys.exit(main())

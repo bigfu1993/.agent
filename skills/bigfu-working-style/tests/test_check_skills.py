@@ -1,6 +1,7 @@
 """用独立目录验证检查器的命令行契约，不读取真实个人配置。"""
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +11,24 @@ import unittest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_skills.py"
+
+
+class PlatformTests(unittest.TestCase):
+    """防止后续同步漏掉平台要求、还原私有路径或损坏 Shell 换行。"""
+
+    def test_host_rules_and_shell_files(self):
+        root = SCRIPT.parents[3]
+        guide = "skills/bigfu-working-style/references/platforms.md"
+        self.assertTrue((root / guide).is_file())
+        for name in ("AGENTS.md", "CLAUDE.md"):
+            text = (root / name).read_text(encoding="utf-8")
+            rules = [line for line in text.splitlines() if guide in line]
+            self.assertTrue(any(all(os_name in line for os_name in ("Windows", "macOS", "Linux"))
+                                for line in rules), name)
+            self.assertNotRegex(text, r"(?i)(?:^|[\s`])(?:[a-z]:[\\/]users[\\/]|/(?:users|home)/)[^/\\\s]+[\\/]")
+        for folder in ("scripts", "tests"):
+            for script in (SCRIPT.parents[1] / folder).glob("*.sh"):
+                self.assertNotIn(b"\r\n", script.read_bytes(), script)
 
 
 class SkillCheckTests(unittest.TestCase):
@@ -53,7 +72,7 @@ class SkillCheckTests(unittest.TestCase):
         before = self.snapshot()
         result = subprocess.run(
             [sys.executable, "-B", SCRIPT, "--root", self.root, *args, "--baseline", baseline],
-            cwd=self.base, capture_output=True, text=True, timeout=10,
+            cwd=self.base, capture_output=True, encoding="utf-8", timeout=10,
         )
         self.assertEqual(before, self.snapshot())
         self.assertTrue(result.stdout, result.stderr)
@@ -68,6 +87,16 @@ class SkillCheckTests(unittest.TestCase):
         report = self.check(True)
         for field, count in {"skills": 1, "links": 1, "aliases": 0, "cases": 4}.items():
             self.assertEqual(report[field], count)
+
+    @unittest.skipUnless(os.name == "nt", "Windows 重定向使用本机代码页")
+    def test_redirected_sections_are_utf8(self):
+        env = dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING="gbk")
+        result = subprocess.run(
+            [sys.executable, "-B", SCRIPT, "--root", SCRIPT.parents[2], "--sections", "业务"],
+            env=env, capture_output=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("通用实现", result.stdout.decode("utf-8"))
 
     def test_empty_synced_placeholder(self):
         placeholder = self.root / "synced"

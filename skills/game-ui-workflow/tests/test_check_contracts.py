@@ -21,9 +21,9 @@ class ContractTests(unittest.TestCase):
         self.root = Path(folder.name) / "shop"
         (self.root / "contracts").mkdir(parents=True)
         for name in ("gdd", "prd", "interaction"):
-            (self.root / (name + ".md")).write_text("# 项目\n\n## 文档状态\n- status: approved\n")
+            (self.root / (name + ".md")).write_text("# 项目\n\n## 文档状态\n- status: approved\n", encoding="utf-8")
         for name in ("page.png", "page.md", "coin.png", "coin.md"):
-            (self.root / name).write_text("仅验引用")
+            (self.root / name).write_text("仅验引用", encoding="utf-8")
         self.page = dict(id="home", status="approved", components=["coin"],
                          output={"image": "page.png", "brief": "page.md", "prompt": "page.md"})
         self.asset = dict(id="start", kind="page", screen_id="home", status="approved",
@@ -41,7 +41,7 @@ class ContractTests(unittest.TestCase):
     def check(self, category=None, reason="", suffix=""):
         for name, data in self.data.items():
             text = yaml.safe_dump({"schema_version": 1, "project_id": "shop", **data})
-            (self.root / "contracts" / (name + ".yaml")).write_text(text + (suffix if name == "style-contract" else ""))
+            (self.root / "contracts" / (name + ".yaml")).write_text(text + (suffix if name == "style-contract" else ""), encoding="utf-8")
         snapshot = lambda: {p: p.stat().st_mtime_ns for p in self.root.rglob("*") if not p.is_symlink()}
         before = snapshot()
         r = subprocess.run([sys.executable, "-B", SCRIPT, self.root], text=True, capture_output=True)
@@ -149,17 +149,17 @@ class ContractTests(unittest.TestCase):
     def test_ambiguous_approval(self):
         for text in ("## 其他\n- status: approved", "## 文档状态\n- status: draft\n- status: approved",
                      "## 文档状态\n~~~\n- status: approved\n~~~"):
-            (self.root / "prd.md").write_text(text)
+            (self.root / "prd.md").write_text(text, encoding="utf-8")
             self.check("unverified", "prd.md")
 
     def test_skip_is_not_approval(self):
-        (self.root / "quickstart.md").write_text("用户跳过")
-        (self.root / "gdd.md").write_text("## 文档状态\n- status: draft")
+        (self.root / "quickstart.md").write_text("用户跳过", encoding="utf-8")
+        (self.root / "gdd.md").write_text("## 文档状态\n- status: draft", encoding="utf-8")
         self.check("blocked", "draft")
 
     def test_example_is_not_approval(self):
         for heading in ("# 示例", "### 示例", "  #### 示例", "示例\n---"):
-            (self.root / "prd.md").write_text(f"## 文档状态\n{heading}\n- status: approved\n")
+            (self.root / "prd.md").write_text(f"## 文档状态\n{heading}\n- status: approved\n", encoding="utf-8")
             self.check("unverified", "prd.md")
 
     def test_later_stage(self):

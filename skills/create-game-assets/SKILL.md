@@ -17,12 +17,12 @@ description: 规划、生成与验收游戏精灵、场景、纹理、模型等�
 
 ## 栅格验收
 
-在技能目录用 Python 3.10+ 与 [Pillow 10–13](scripts/requirements.txt)（13 需 Python 3.11+），安装须获准。
+在技能目录用 Python 3.10+ 与 [Pillow 10–13](scripts/requirements.txt)（13 需 Python 3.11+），安装须获准。两脚本支持带引号的文件名通配符，未匹配报错。
 
 ```sh
-python3 -B scripts/asset_report.py sprites/*.png --require-content --require-transparent-pixel --summary
+python3 -B scripts/asset_report.py 'sprites/*.png' --require-content --require-transparent-pixel --summary
 ```
 
 [批检](scripts/asset_report.py)核总数和失败项，非零查因。允许部分透明时用 `--require-alpha` 替换全透明像素条件，仍须 `--require-content` 拒空图。按需加 `--expect-size 64x64 --max-colors 48`。明细用 `--json` 替换摘要，核 `problems` 为空、`alpha_max > 0`、`content_bounds` 宽高均正，缺字段标未验。
 
-用 `python3 scripts/build_preview_sheet.py sprites/*.png --out preview.png` 预览。原尺寸及引擎复核边缘、背景、状态、帧序、朝向、基线、节奏、视差、压缩与内存。技术和视觉都通过再交付。
+用 `python3 scripts/build_preview_sheet.py 'sprites/*.png' --out preview.png` 预览。原尺寸及引擎复核边缘、背景、状态、帧序、朝向、基线、节奏、视差、压缩与内存。技术和视觉都通过再交付。

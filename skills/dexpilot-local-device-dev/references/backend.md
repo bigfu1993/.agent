@@ -19,6 +19,19 @@ GOPROXY=https://repository.yimu.info/repository/go-group/ GONOPROXY=none \
   GO_PRODUCTS=host GO_ADAPTERS=f60 VERSION=local-dev make go-build
 ```
 
+Windows 先查 Go、GNU Make、Makefile 依赖的 Shell 和项目支持的构建入口。仅在此组合已验证且获构建授权时，在独立 PowerShell 进程使用同一目标。缺工具时查项目原生入口，不拿 WSL 生成的 Linux 文件当作 Windows 产物。
+
+```powershell
+$make = (Get-Command make.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$env:GOPROXY = 'https://repository.yimu.info/repository/go-group/'
+$env:GONOPROXY = 'none'
+$env:GO_PRODUCTS = 'host'
+$env:GO_ADAPTERS = 'f60'
+$env:VERSION = 'local-dev'
+& $make go-build
+if ($LASTEXITCODE -ne 0) { throw '构建失败，核实日志和实际输出' }
+```
+
 当前输出为 `go/dist/<GOOS>-<GOARCH>/local-dev/bin/host/dexpilot[.exe]` 与 `bin/adapters/f60/f60[.exe]`，附 build-info.json。Go 使用 darwin/arm64、windows/amd64 等；插件 target 使用 macos-arm64、windows-amd64，不要混淆路径格式。不因只改前端去运行全部构建/全仓测试。
 
 普通 build 不装设备 SDK、不生成完整组件 ZIP、不启动服务。`VERSION` 标记 Host 工件版本，不自动修改 Adapter Meta 或设备 SDK 版本。`go-build-local` 会额外写旧 go/bin，非本流程默认操作。
@@ -55,7 +68,7 @@ TouchSensor 等供应商 SDK 保持完整结构，入口由 runtime.json 声明�
   --data-dir "$HOST_DATA" --adapter-dirs "$LOCAL_PLUGIN_ROOT"
 ```
 
-这个前台进程收到 SIGINT/SIGTERM 后按生命周期关闭。保存 PID、命令、日志和子进程身份；需要后台保持时用有会话 ID 的终端/进程管理，不使用无记录的 nohup 或进程名批量清理。
+Windows PowerShell 前台启动使用 `& $HOST_BIN --config $RUN_CONFIG --endpoint $ENDPOINT --data-dir $HOST_DATA --adapter-dirs $LOCAL_PLUGIN_ROOT`，地址须先核端口与授权。退出先用应用自带的正常关闭方式或当前控制台 Ctrl+C，核实子进程和端口。macOS、Linux 按生命周期处理 SIGINT/SIGTERM。保存 PID、命令、日志和子进程身份，后台运行须有归属记录，不按同名进程批量清理。
 
 当前源码语义：
 

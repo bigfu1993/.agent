@@ -15,6 +15,18 @@ from typing import Any
 from PIL import Image
 
 
+def expand_paths(inputs: list[Path]) -> list[Path]:
+    """展开未被 Shell 展开的文件名，保留显式重复项和未命中的错误。"""
+    paths = []
+    for path in inputs:
+        if ("*" in path.name or "?" in path.name) and not path.is_file():
+            matches = sorted(p for p in path.parent.glob(path.name) if p.is_file())
+            paths.extend(matches or [path])
+        else:
+            paths.append(path)
+    return paths
+
+
 def parse_size(value: str) -> tuple[int, int]:
     """把宽×高约束解析为两个正整数。"""
     try:
@@ -98,7 +110,7 @@ def main() -> int:
 
     reports: list[dict[str, Any]] = []
     failed = False
-    for path in args.paths:
+    for path in expand_paths(args.paths):
         problems: list[str] = []
         if not path.is_file():
             reports.append({"path": path.as_posix(), "problems": ["file does not exist"]})

@@ -41,7 +41,11 @@ shop-effect-crescent-glow-default.png
 
 ## 项目拆分示例
 
-仅示意项目工具，先核实参数和输出。
+仅示意项目工具，先核实参数和输出。Windows 按[平台](../../bigfu-working-style/references/platforms.md)选择解释器，PowerShell 用单行命令。
+
+```powershell
+& $py -X utf8 -B scripts/split_sprite_sheet.py $source --output-dir (Join-Path $project "assets/sprites/$id/items") --zip (Join-Path $project "packages/$id-png.zip") --mode auto --prefix $id
+```
 
 ```bash
 python3 scripts/split_sprite_sheet.py "$source" \
@@ -63,7 +67,11 @@ python3 scripts/split_sprite_sheet.py "$source" \
 - 契约与清单另含唯一字符串 `element_id`、`path`、整数 `x/y/width/height`、`transparent: true`，可附小写 `sha256`。坐标仅比对记录，不验源图边界。
 - 导出目录仅放单层 PNG。ZIP 根放同名清单，PNG 按 `path` 放根或 `items/`。逐件比对 SHA-256，不落盘解压。
 
-在技能目录用含 PyYAML 和 Pillow 的 Python，复用[素材检查](../../create-game-assets/scripts/asset_report.py)。替换示例路径。
+在技能目录用含 PyYAML 和 Pillow 的 Python，复用[素材检查](../../create-game-assets/scripts/asset_report.py)。替换示例路径。Windows 先将 `$pack` 设为实际目录。
+
+```powershell
+& $py -X utf8 -B scripts/check_package.py --mapping (Join-Path $pack 'mapping.yaml') --contract (Join-Path $pack 'contracts/sprite-contract.yaml') --manifest (Join-Path $pack 'sprite-manifest.yaml') --items (Join-Path $pack 'items') --zip (Join-Path $pack 'shop-png.zip')
+```
 
 ```sh
 pack=/path/to/pack

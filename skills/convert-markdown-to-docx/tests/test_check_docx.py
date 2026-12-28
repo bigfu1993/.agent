@@ -109,6 +109,22 @@ class ConversionTests(unittest.TestCase):
         self.picture.unlink()
         self.check("图片")
 
+    def test_local_absolute_image_paths(self):
+        """绝对本地图和相对引用必须与 DOCX 中同一嵌入资源匹配。"""
+        spec = importlib.util.spec_from_file_location("check_docx", CHECK)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        digest = module.image_digest("a%20b.png", self.source, None, 1)
+        for name in (str(self.picture), self.picture.as_posix().replace(" ", "%20")):
+            self.assertEqual(module.image_digest(name, self.source, None, 1), digest)
+        for name in ("C:relative.png", "//host/share/a.png", r"\\host\share\a.png",
+                     "file:///C:/a.png", "https://example.invalid/a.png"):
+            with self.assertRaisesRegex(ValueError, "本地"):
+                module.image_digest(name, self.source, None, 1)
+        self.source.write_text(SAMPLE.replace("a%20b.png", self.picture.as_posix().replace(" ", "%20")),
+                               encoding="utf-8")
+        self.check()
+
     def test_missing_embedded_media(self):
         with ZipFile(self.output) as doc:
             files = {n: doc.read(n) for n in doc.namelist() if not n.startswith("word/media/")}

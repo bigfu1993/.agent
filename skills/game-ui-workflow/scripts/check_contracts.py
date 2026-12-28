@@ -3,8 +3,10 @@
 import argparse
 from graphlib import CycleError, TopologicalSorter
 import json
+import os
 from pathlib import Path
 import re
+import stat
 
 try:
     import yaml
@@ -24,6 +26,9 @@ def file_in(root, value):
             return None
         path /= part
         if path.is_symlink():
+            return None
+        # Windows 目录联接不是普通符号链接，Python 3.9 也须在进入下一层前拦截。
+        if os.name == "nt" and path.exists() and path.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT:
             return None
     return path if path.is_file() and path.stat().st_size else None
 

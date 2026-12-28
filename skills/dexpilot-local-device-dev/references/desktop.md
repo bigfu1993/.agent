@@ -2,7 +2,27 @@
 
 ## 完整本地方案的启动方式
 
-完成独立方案安装后，在 Desktop 仓库使用同一 `PLUGIN_STORE`。下面是 macOS/Linux shell 示例；Windows PowerShell 用 `$env:变量='值'`，路径/二进制采用本机格式，不把 Bash 语法复制到 PowerShell。
+完成独立方案安装后，在 Desktop 仓库使用同一 `PLUGIN_STORE`。按平台与模式只选一条路径。Windows 在一次性 PowerShell 会话中先按预检设置实际变量，确认独立存储目录、开发权限和进程归属。退出会话后不保留开发开关。
+
+```powershell
+# $mode 由本次授权决定，managed 为托管，external 为复用已核实的 Host。
+if (!$PLUGIN_STORE -or !$DESKTOP_DATA) { throw '缺少独立插件库或 userData' }
+$pnpm = (Get-Command pnpm.cmd,pnpm.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if (!$pnpm) { throw '未找到 pnpm' }
+if ($mode -eq 'managed' -and $HOST_BIN -and (Test-Path -LiteralPath $HOST_BIN -PathType Leaf)) {
+    $env:DEXPILOT_GATEWAY_URL = $null
+    $env:DEXPILOT_BACKEND_EXECUTABLE = (Resolve-Path -LiteralPath $HOST_BIN).Path
+} elseif ($mode -eq 'external' -and $GATEWAY_URL) {
+    $env:DEXPILOT_BACKEND_EXECUTABLE = $null
+    $env:DEXPILOT_GATEWAY_URL = $GATEWAY_URL
+} else { throw '核实模式和目标 Host' }
+$env:DEXPILOT_PLUGIN_STORE_PATH = $PLUGIN_STORE
+$env:DEXPILOT_ALLOW_UNSIGNED_PLUGINS = '1'
+& $pnpm exec electron-vite dev -- "--user-data-dir=$DESKTOP_DATA"
+if ($LASTEXITCODE -ne 0) { throw '开发进程异常退出，核对日志与子进程' }
+```
+
+macOS、Linux 用以下命令。
 
 **托管模式：**
 
@@ -39,6 +59,8 @@ DEXPILOT_GATEWAY_URL="$GATEWAY_URL" \
 DEXPILOT_DEV_PLUGINS_DIR="$DEV_ROOT/frontend-only" \
   pnpm dev:plugins --plugin f20
 ```
+
+Windows 仅前端联调时，在单独的 PowerShell 进程设置 `$env:DEXPILOT_BACKEND_EXECUTABLE = $null`、`$env:DEXPILOT_GATEWAY_URL = $GATEWAY_URL` 和 `$env:DEXPILOT_DEV_PLUGINS_DIR = Join-Path $DEV_ROOT 'frontend-only'`，再用 `pnpm dev:plugins --plugin f20`。
 
 仅用于外接时同样先清除本进程残留的 BACKEND_EXECUTABLE。内置脚本会配置其 dev-plugin-store 与开发模式；它不透传任意 CLI 参数，不给它追加未知的 --user-data-dir。需要同时隔离 userData 时，先 `plugins:dev` 准备，再按上节直接启动。
 

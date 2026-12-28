@@ -196,6 +196,26 @@ class TeamToolsTests(unittest.TestCase):
         records = [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([(r["status"], r["exit_code"]) for r in records], [("failed", 7), ("not_started", 127)])
 
+    @unittest.skipUnless(os.name == "nt", "Windows 批处理入口")
+    def test_cmd_path_lookup_and_arguments(self):
+        tools = self.root / "工具 目录"
+        tools.mkdir()
+        script = tools / "sample.cmd"
+        script.write_bytes(b"@echo off\r\nif not \"%~1\"==\"a b\" exit /b 8\r\nexit /b 7\r\n")
+        (self.root / script.name).write_bytes(b"@exit /b 9\r\n")
+        with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"]):
+            self.check("sample", "a b", code=7)
+            self.check("sample.cmd", "a b", code=7)
+            self.check(r".\sample.cmd", code=9)
+            self.check("sample", "x&echo", code=126)
+        self.assertEqual([json.loads(line)["status"] for line in self.log.read_text(
+            encoding="utf-8").splitlines()], ["failed", "failed", "failed", "not_started"])
+
+    def test_native_arguments_stay_literal(self):
+        arg = "中文 文件 & 100% | 测试"
+        result = self.check(*PYTHON, "-c", "import sys; print(sys.argv[1])", arg)
+        self.assertEqual(result.stdout.strip(), arg)
+
     def test_incomplete_record_prevents_launch(self):
         self.log.write_bytes(b"{}")
         result = self.check(*PYTHON, "-c", "print('launched')", code=2)
@@ -411,7 +431,9 @@ db.query('UPDATE app.flags SET enabled = true')
         git = self.seed({"src/a.ts": "start\n", "note.md": "one\n", "image.bin": b"\x00ab"})
         (self.root / "src/a.ts").write_bytes(b"staged\n")
         git("add", "src")
-        for name, data in {"src/a.ts": b"last\nline", "src/\tnew\n.ts": b"x",
+        # Windows 文件名禁止制表符与换行，保留 POSIX 对 NUL 分隔路径的原始反例。
+        special = "src/中文 new [1].ts" if os.name == "nt" else "src/\tnew\n.ts"
+        for name, data in {"src/a.ts": b"last\nline", special: b"x",
                            "image.bin": b"\x00abcd", "note.md": b"two\n",
                            "-": b"a\nb", "other.bin": b"x\x00z"}.items():
             (self.root / name).write_bytes(data)

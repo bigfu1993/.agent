@@ -29,7 +29,7 @@
 
 ## 常用扫描
 
-先将 `scope` 设为目标模块目录或文件。按需选择命令，命中项必须人工核对上下文。
+先将 `scope` 设为目标模块目录或文件。按需选择命令，命中项必须人工核对上下文。以下 Bash 正则若在 PowerShell 中执行，使用单引号包裹，并将 `\"` 改为 `"`。
 
 ```bash
 rg -n "const (raw[A-Z]|has[A-Z]|is[A-Z]|can[A-Z]|show[A-Z]|should[A-Z]|current[A-Z]|selected[A-Z]|submitted[A-Z]|.+Summary|.+Config|.+Value)\s*=" "$scope"
@@ -41,5 +41,18 @@ rg -n "on[A-Z][A-Za-z0-9]+=\{\(.*\) =>|[A-Za-z0-9]+=\"[^\"]+\"|[A-Za-z0-9]+=\{(t
 排查"同一函数内多分支重复 wrapper"时，先按**同一文件内**找同一个 className 字符串出现 ≥2 次的候选（跨文件的同名 className 是正常复用，不算），再人工确认是否命中（排除 `.map()` 循环、并列 sibling）：
 
 ```bash
-rg -H -o 'className="[^"]{12,}"' -n -g '*.tsx' "$scope" | awk -F: '{key=$1"\t"$3; count[key]++} END {for (k in count) if (count[k]>1) print count[k], k}' | sort -rn
+rg -H -o 'className="[^"]{12,}"' --no-line-number -g '*.tsx' -- "$scope" | LC_ALL=C sort | uniq -c | awk '$1 > 1' | sort -rn
+```
+
+PowerShell 7 使用结构化匹配结果，盘符和类名中的冒号均保留。下列扫描中 `rg` 退出 1 表示无匹配，大于 1 需核对错误。
+
+```powershell
+$hits = rg --json -g '*.tsx' 'className="[^"]{12,}"' -- $scope | ConvertFrom-Json
+if ($LASTEXITCODE -gt 1) { throw 'rg 扫描失败' }
+$hits | Where-Object type -eq 'match' | ForEach-Object {
+    $file = $_.data.path.text
+    foreach ($part in $_.data.submatches) {
+        [pscustomobject]@{ File = $file; ClassName = $part.match.text }
+    }
+} | Group-Object File,ClassName -CaseSensitive | Where-Object Count -gt 1 | Sort-Object Count -Descending
 ```

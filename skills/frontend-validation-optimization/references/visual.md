@@ -45,6 +45,16 @@ const report = check.verify()
 按 `frontend-development` 的“多行栅格的列节奏一致性”核对全页。查相邻行是否共用列节奏、纵缝同轴，卡片是否等高、底边对齐，脚注、图例和操作区是否沉底，指标行是否以 min-height 占位。将 `scope` 设为相关模块或样式目录，排查不同 fr 比例及非预期的起始对齐。
 
 ```bash
-rg -n "grid-template-columns" "$scope" | sort -t: -k3 | uniq -c -f2 | sort -rn
+rg -I --no-line-number 'grid-template-columns' -- "$scope" | sort | uniq -c | sort -rn
 rg -n "align-items:\s*(start|flex-start)" "$scope"
+```
+
+Windows PowerShell 7 用原生分组，避免按冒号切分路径。无匹配时 `rg` 返回 1。
+
+```powershell
+$columns = rg -I --no-line-number 'grid-template-columns' -- $scope
+if ($LASTEXITCODE -gt 1) { throw '栅格扫描失败' }
+$columns | Group-Object -CaseSensitive | Sort-Object Count -Descending
+rg -n 'align-items:\s*(start|flex-start)' -- $scope
+if ($LASTEXITCODE -gt 1) { throw '对齐扫描失败' }
 ```

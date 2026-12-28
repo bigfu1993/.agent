@@ -3,6 +3,8 @@
 import argparse
 from datetime import datetime, timezone
 import json
+import os
+import shutil
 import stat
 import xml.etree.ElementTree as ET
 from os import SEEK_END
@@ -20,6 +22,31 @@ STATUS_LABELS = {
     "interrupted": "中断",
 }
 INTERRUPT_SIGNALS = (-signal.SIGINT, -signal.SIGTERM)
+
+
+def resolve_command(command: list[str], cwd: Path) -> list[str]:
+    """Windows 按受信 PATH 查找工具，显式相对路径以被检查目录为准。"""
+    if os.name != "nt":
+        return command
+    name, *args = command
+    if os.path.dirname(name):
+        candidate = shutil.which(str(cwd / name))
+    else:
+        # 不让调用目录中偶然同名的批处理抢在 PATH 前面。
+        candidate = None
+        for folder in os.get_exec_path():
+            if Path(folder).is_absolute():
+                candidate = shutil.which(os.path.join(folder, name))
+                if candidate:
+                    break
+    if not candidate:
+        raise FileNotFoundError(f"未在指定路径或 PATH 找到命令 {name}")
+    # 批处理由系统命令解释器读取。遇到可能二次解释的文字，拒绝启动，
+    # 调用方可改用原生可执行文件和脚本入口传递任意参数。
+    if Path(candidate).suffix.lower() in (".cmd", ".bat"):
+        if any(c in value for value in (candidate, *args) for c in '&|<>^%!"\r\n'):
+            raise OSError("批处理参数含命令解释符，请使用原生程序和脚本入口")
+    return [candidate, *args]
 
 
 def run_command(command: list[str], cwd: Path) -> int:
@@ -40,7 +67,7 @@ def run_command(command: list[str], cwd: Path) -> int:
 
     previous_handler = signal.signal(signal.SIGTERM, forward_termination)
     try:
-        with subprocess.Popen(command, cwd=str(cwd)) as process:
+        with subprocess.Popen(resolve_command(command, cwd), cwd=str(cwd)) as process:
             if interrupted:
                 forward_termination(signal.SIGTERM, None)
             returncode = process.wait()

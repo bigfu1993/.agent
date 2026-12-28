@@ -3,7 +3,7 @@
 1. 在授权历史中选未作训练样例的真实任务，按首次提问和当时可见材料截断。去敏，只在隔离目录存最少样本。隔离后续记录、现行实现和答案。原版本缺失时只测可判断项。曾用于调优的题只报回归。
 2. 出题人先冻结题号、判据和依据。must 核明示或硬约束，insight 核当时能发现的边界，delivery 核方案与验收。后续新增需求、当时不可能知道的事实不扣分。仅建议不算已决定。
 3. 两份独立答卷使用相同题面、材料、预算和工具权限。每题随机交换顺序，阅卷者看不到版本，只按判据逐项记 0 或 1，另数无依据断言、需要用户答复的问题。事先注明哪些事实可查或已定。可从当时材料确定、重复或与决策无关的提问才算可避免。涉及授权和不可逆选择不能靠猜省问。复核分歧，解盲后统一 a 为基线、b 为候选。每轮换留出题。
-4. 本目录用 `python3 -B scripts/check_skills.py --root .. --blind-scores rubric.json < grades.json`。分类文件与标准输入分别如下面两例，仅存代号和数字。新判分在每份答卷中加 `avoidable`（可避免提问数，不能超过 `questions`），旧组全部缺省时不推算。
+4. 在技能目录按[平台](platforms.md)选解释器。Bash 用 `python3 -B scripts/check_skills.py --root .. --blind-scores rubric.json < grades.json`。PowerShell 用 `Get-Content -LiteralPath grades.json -Raw -Encoding UTF8 | & $py -X utf8 -B scripts/check_skills.py --root .. --blind-scores rubric.json`。分类文件与标准输入分别如下面两例，仅存代号和数字。新判分在每份答卷中加 `avoidable`（可避免提问数，不能超过 `questions`），旧组全部缺省时不推算。
 
 ```json
 {"H1":["must","insight","delivery"]}

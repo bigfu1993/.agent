@@ -86,13 +86,23 @@ SDK 的 kind 为 sdk-runtime，另有 `mode: process|library`，entry 保留供�
 
 以 [assets/local-solution.example.json](../assets/local-solution.example.json) 为结构参考。它是不可直接安装的示例，所有身份、版本、路径、平台、摘要和大小必须从实际本地文件生成。实际 frontend/geometry module ID 和版本需与各自 module.json 一致。
 
-- solution.target.platform 使用本机精确平台，允许 frontend/geometry 为 universal；原生依赖须精确本机 target。
+- solution.target.platform 使用本机精确平台，允许 frontend/geometry 为 universal。Windows x64 示例中方案平台、Adapter 和 SDK 的 target 均为 `windows-amd64`，Linux x64 对应 `linux-amd64`。示例的 `macos-arm64` 仅对应 Apple Silicon，改标签不能转换二进制。
 - frontend/geometry 使用 `link:./frontend` / `link:./geometry` 时不写 sha256；也可选已有本地不可变归档。
 - Adapter/SDK 用 `file:./components/…zip`、`archive_format: component-zip`、真实 size/sha256 与 component 声明。SDK runtime 必须与 ZIP 内 runtime.json 一致，也可由目标安装器校验后读取。
 - 依赖按完整平铺列表锁定，不让模块自己声明传递依赖。已知 sdk_required 的 Adapter 不得缺 SDK，同 Adapter 被多方案引用时 SDK 坐标必须一致。
 - 不把原正式签名带入改过依赖的开发方案。开发包不修改远端版本/原始制品；若同库同坐标的字节变化被拒绝，使用独立运行库或合法新开发版本，并保留已发布坐标的不可变性。
 
 ## 4. Dry-run，再安装
+
+PowerShell 在独立进程准备前端时用 `$env:DEXPILOT_DEV_PLUGINS_DIR = Join-Path $DEV_ROOT 'frontend-preparation'`，再按第 1 节执行同一条 pnpm 命令。预检与安装分别进入技能根和 Desktop 仓库。下列预检需先确认 Desktop 代码可信。
+
+```powershell
+$solution = Join-Path $DEV_ROOT 'solution.json'
+node scripts/verify-local-solution.mjs --desktop $DESKTOP_DIR --solution $solution
+if ($LASTEXITCODE -ne 0) { throw '预检失败，停止安装' }
+```
+
+安装另核授权。在 Desktop 仓库用 `node scripts/install-solution.mjs --solution $solution --store $PLUGIN_STORE --development`，仅获准新增权限时追加下述选项。macOS、Linux 示例见下文。
 
 ```bash
 # 在技能包根执行，路径替换为实际目录。预检会执行可信 Desktop 仓库的校验代码，不安装或启动待检组件。

@@ -63,15 +63,16 @@
 
 ## 规则维护
 
+- 全局规则、技能、脚本及模板每次更新须做 Windows、macOS、Linux [兼容检查](skills/bigfu-working-style/references/platforms.md)，保留三端入口，分报限制、替代方案与实测缺口。
 - 留存、复盘与归档区分全局方法、偏好、安全、工具与项目事实。项目业务、接口、产品、命令和验收归当前仓库 `AGENTS.md`、`CLAUDE.md` 或项目文档。混合内容分开说明。
 - 稳定流程与重复踩坑在授权内优先改原技能或清单，写明触发、动作与验证，同步核对实现、文档与命令。仅技能不能承载的通用约束入全局。
 - 固定检查优先复用已确认脚本，说明对象、收益、位置、输入输出、失败与人工边界。创建或更新须用户明确确认。汇报结构和行数按 `bigfu-working-style` 检查，结论与建议人工复核。
 
 ## 全局规则与 skill 同步工作流
 
-1. 改全局或个人技能前读 `~/.codex/AGENTS.md` 和 `~/.claude/CLAUDE.md` 相关章节。方法一致，宿主差异分开。仅合并相关差量、去重，真冲突请用户裁定。
-2. `~/.codex/skills/` 与 `~/.claude/skills/` 个人技能一致，排除 `.system/` 等托管内容。核两份全局入口、触发、实际路径及引用。关键流程用同组正常与边界请求前后对照。`Humanizer-zh` 上游 `op7418/Humanizer-zh` 手工比对合并，不在子目录拉取。
-3. 先核双端路径、分支、远端和改动。仅当前宿主仓库（Codex 用 `~/.codex`，Claude Code 用 `~/.claude`）对本次文件 `git add`、`git commit`（或修订当前规则提交）、`git push origin main`。另一端 `git pull --rebase origin main`，两端 `git status -sb` 确认干净且与远端一致。另一端有真实未提交改动、目标不符或冲突则暂停说明，不覆盖、不双端提交。
+1. 核 `~/.codex` 与 `~/.claude` 实际根、分支、远端和改动。先读两端 `AGENTS.md`、`CLAUDE.md`。另一端未配置时核本仓两份入口，只同步本仓并说明。另一端有改动、目标异常或冲突则暂停说明，不覆盖。
+2. 对齐个人 `skills/`，排除 `.system/` 等托管内容。核触发、路径、引用及宿主差异。同组正常与边界请求前后对照。`Humanizer-zh` 上游 `op7418/Humanizer-zh` 手工比对合并，不在子目录拉取。
+3. 仅当前宿主对本次文件 `git add`、`git commit`（或修订当前规则提交）、`git push origin main`。已配置的另一端 `git pull --rebase origin main`，不双端提交。各端 `git status -sb` 确认干净且与远端一致。
 
 ## 上下文压缩复盘
 
@@ -79,8 +80,8 @@
 
 ## 项目索引（AOCI-CODE）
 
-- 用户要求“生成项目索引”或“建立项目索引”时，默认用 AOCI 为当前项目建索引。先确认项目根目录和 Git 根目录（若有）；当前工作区包含多个项目或目标不明确时，先询问目标绝对路径，不对多项目父目录操作。
-- 使用 `/Users/bigfu/.local/bin/aoci --repo <项目根目录绝对路径>`。首次接入时运行 `init --locale zh-CN --agent codex`；在 `scan` 前核对 `aoci.txt`、`aoci.meta.txt`、`aoci.code.txt`、`AGENTS.md` 未被 `.gitignore` 或 `.git/info/exclude` 忽略，保留 `init` 写入的宿主配置忽略项，然后运行 `scan`。已接入时先核对 MCP 指向和现有基线，按 AOCI Guide 接续，不盲目重置受管范围。
+- “生成项目索引”或“建立项目索引”默认用 AOCI。核项目根和 Git 根（若有）。多项目或目标不明先问绝对路径，不索引多项目父目录。
+- 使用 `aoci --repo "<项目根目录绝对路径>"`。按平台查 PATH 和 `~/.local/bin`。首次接入时运行 `init --locale zh-CN --agent codex`；在 `scan` 前核对 `aoci.txt`、`aoci.meta.txt`、`aoci.code.txt`、`AGENTS.md` 未被 `.gitignore` 或 `.git/info/exclude` 忽略，保留 `init` 写入的宿主配置忽略项，然后运行 `scan`。已接入时先核对 MCP 指向和现有基线，按 AOCI Guide 接续，不盲目重置受管范围。
 - 新 MCP 尚未加载时提示重启 Agent，待新会话确认服务端指向当前项目后，按项目 AOCI Rules 和实时 Guide 建立或维护索引，最后运行 `verify`、`check`。索引资产归属目标项目，不写入 `aoci` 安装目录。
 
 ## Context Sync 规则

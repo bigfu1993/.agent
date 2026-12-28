@@ -3,6 +3,7 @@
 
 # Git metadata for this config repository.
 !.gitignore
+!.gitattributes
 
 # Portable Codex configuration.
 !AGENTS.md

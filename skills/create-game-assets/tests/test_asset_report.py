@@ -27,6 +27,25 @@ class AssetReportTests(unittest.TestCase):
         mixed.putpixel((1, 0), (5, 6, 7, 1))
         mixed.save(self.root / "mixed.png")
 
+    def test_glob_preview_and_unmatched_pattern(self):
+        """通过参数列表传入原始星号，三个系统均覆盖 PowerShell 的行为。"""
+        folder = self.root / "中文 素材[1]"
+        folder.mkdir()
+        for name in ("b", "a"):
+            (folder / f"{name}.png").write_bytes((self.root / "mixed.png").read_bytes())
+        pattern = folder / "*.png"
+        result = subprocess.run([sys.executable, "-B", SCRIPT, pattern, folder / "a.png",
+                                 folder / "*.jpg", "--json"], capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        rows = json.loads(result.stdout)["assets"]
+        self.assertEqual([Path(row["path"]).name for row in rows], ["a.png", "b.png", "a.png", "*.jpg"])
+        self.assertEqual([bool(row["problems"]) for row in rows], [False, False, False, True])
+        output = self.root / "preview.png"
+        subprocess.run([sys.executable, "-B", SCRIPT.with_name("build_preview_sheet.py"),
+                        pattern, "--columns", "1", "--out", output], check=True, timeout=15)
+        with Image.open(output) as preview:
+            self.assertEqual(preview.size, (216, 480))
+
     def report(self, labels, expected, *flags):
         """按输入顺序验证每个文件，包含失败时的完整输出。"""
         files = [label + ".png" for label in labels]

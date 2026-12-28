@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -218,8 +219,9 @@ def check(args, report):
         return
     if args.manifest.suffix.lower() not in (".yaml", ".yml"):
         raise ValueError("清单须为 YAML 文件")
-    if args.items.is_symlink() or not args.items.is_dir():
-        raise ValueError("须指定实际导出目录，不接受符号链接")
+    if (args.items.is_symlink() or not args.items.is_dir() or
+            (os.name == "nt" and args.items.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT)):
+        raise ValueError("须指定实际导出目录，不接受符号链接或目录联接")
     actual = {}
     for path in args.items.iterdir():
         if path.is_symlink() or not path.is_file():

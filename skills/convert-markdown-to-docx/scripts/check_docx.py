@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -74,7 +75,14 @@ def image_digest(target, source, archive, index):
     """逐次核对本地图与 DOCX 实际引用的嵌入文件，重复引用分别计数。"""
     url = urlsplit(target)
     path = unquote(url.path)
-    if url.scheme or url.netloc or path.startswith(("//", "\\")) or url.query or not path:
+    # urlsplit 将盘符当作 scheme。只在 Windows 的源文档中识别本地盘符，
+    # DOCX 内部仍须使用 media/ 相对条目，拒绝网络路径和盘符相对地址。
+    drive = (archive is None and os.name == "nt" and
+             re.match(r"^[A-Za-z]:[\\/](?![\\/])", target) is not None)
+    if drive:
+        path = target[:2] + path
+    if ((url.scheme and not drive) or url.netloc or path.startswith(("//", "\\", "/\\")) or
+            url.query or not path or "\x00" in path):
         raise ValueError(f"图片 {index} 需改为本地文件或在副本中显式降级")
     if archive is None:
         original = source.parent / path

@@ -42,7 +42,7 @@ Electron 路径 API 的公开语义见 [app.getPath / setPath](https://www.elect
 
 ## 维护本 Skill
 
-在 Skill 根运行：
+在 Skill 根运行。Windows 在独立 PowerShell 进程设置 `$env:DEXPILOT_DESKTOP_DIR = $DESKTOP_DIR`，再执行 `node --test scripts/verify-local-solution.test.mjs`。macOS、Linux 使用以下命令。
 
 ```bash
 DEXPILOT_DESKTOP_DIR="$DESKTOP_DIR" node --test scripts/verify-local-solution.test.mjs

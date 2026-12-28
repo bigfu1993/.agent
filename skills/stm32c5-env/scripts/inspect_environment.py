@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import stat
 import sys
 from xml.etree import ElementTree as ET
 
@@ -110,6 +111,15 @@ def project_files(root, report, args):
             raise ValueError(f"工程设置目录是符号链接 {Path(directory) / '.settings'}")
         dirs[:] = sorted(d for d in dirs if (not d.startswith(".") or d == ".settings")
                          and d not in {"node_modules", "CMakeFiles", "__pycache__"})
+        if os.name == "nt":
+            # os.walk 的默认链接策略不能保证所有 Python 版本都跳过 NTFS 目录联接。
+            for name in dirs.copy():
+                subdir = Path(directory) / name
+                if subdir.lstat().st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT:
+                    if name == ".settings":
+                        raise ValueError(f"工程设置目录是目录联接 {subdir}")
+                    dirs.remove(name)
+                    report["unknown"].append(f"未展开目录联接 {subdir.relative_to(root).as_posix()}")
         for name in sorted(files):
             path = Path(directory) / name
             source = path.relative_to(root).as_posix()

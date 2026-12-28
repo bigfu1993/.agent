@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
+from asset_report import expand_paths
 
 
 def checkerboard(size: tuple[int, int], tile: int = 12) -> Image.Image:
@@ -45,7 +46,7 @@ def main() -> int:
     if args.columns <= 0 or args.cell_size <= 0 or args.padding < 0:
         parser.error("columns/cell-size must be positive and padding cannot be negative")
 
-    paths = sorted({path.resolve() for path in args.inputs})
+    paths = sorted({path.resolve() for path in expand_paths(args.inputs)})
     missing = [path for path in paths if not path.is_file()]
     if missing:
         parser.error("missing input(s): " + ", ".join(path.as_posix() for path in missing))

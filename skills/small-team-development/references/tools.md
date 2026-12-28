@@ -1,6 +1,6 @@
 # 开发工具
 
-Python 3.9+，路径相对技能目录。沿用原记录，证据去敏。
+Python 3.9+，路径相对技能目录。沿用原记录，证据去敏。[Windows](../../bigfu-working-style/references/platforms.md) 按 PATH 找命令，相对路径按 `--cwd` 解析。
 
 ## 模块边界
 

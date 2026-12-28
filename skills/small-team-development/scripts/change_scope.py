@@ -593,7 +593,11 @@ def main():
         elif baseline is not None:
             print_section("已提交差异", git(root, *diff, baseline, head, *paths))
     except subprocess.CalledProcessError as error:
-        print(error.stderr.decode("utf-8", "replace").strip() or "Git 无法完成变更检查。", file=sys.stderr)
+        diagnostic = error.stderr.decode("utf-8", "replace").strip()
+        if "dubious ownership" in diagnostic:
+            diagnostic = ("Git 仓库所有权与当前身份不符。请先核实根目录、所有者与远端，"
+                          "确认可信后按平台说明仅为本次进程指定该目录。")
+        print(diagnostic or "Git 无法完成变更检查。", file=sys.stderr)
         return error.returncode
     except ValueError as error:
         print(f"无法完成审计：{error}", file=sys.stderr)

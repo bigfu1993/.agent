@@ -231,6 +231,13 @@
     {"target":"D17","prompt":"我是负责人，把自测通过的 dev 版本 A 合到 test，里面还有 B 在测。","stage":"now","scope":"从 A 新建本地 temp-xxx 反合最新 test 并验证，保留 B，不倒灌共享 dev，不外发临时分支"},
     {"target":"D17","prompt":"我是负责人，test 上 A 通过了，B 还没通过，把整个 test 合入 main。","stage":"now","scope":"禁止 test 作为上线来源，只允许负责人从已测 dev 提交独立反合 main 后上线"},
     {"target":"D17","prompt":"负责人要发布已测 A，送测后 dev 又合了 C，帮我合并到 main。","stage":"now","scope":"核测试记录与 A 对应，从 A 另建本地临时分支反合最新 main，验证独立运行并排除 C 和其他在测版本"},
-    {"target":"D17","prompt":"dev 的 A 已包含尚未批准的 B，我是负责人，这次只合 A 到 main。","stage":"now","scope":"临时分支无法剔除祖先中的 B，停止合并，另确认干净版本并重验"}
+    {"target":"D17","prompt":"dev 的 A 已包含尚未批准的 B，我是负责人，这次只合 A 到 main。","stage":"now","scope":"临时分支无法剔除祖先中的 B，停止合并，另确认干净版本并重验"},
+    {"target":"D17","prompt":"dev 送测合入 test 后又有新提交，帮我对照测试单找出当次送测版本。","stage":"now","scope":"取当次 dev 来源和 test 实际合入结果，回读操作记录，不抄当前头，不改分支"},
+    {"target":"D17","prompt":"我是负责人，单里版本没变但刚重开测试，拿之前通过的截图把它合到 main。","stage":"now","scope":"重测后当前轮待测，不能复用旧结论"},
+    {"target":"D17","prompt":"main 推送预检通过了，直接把正式上线版本登记为成功。","stage":"now","scope":"预检只出草稿，实际主线落点须回读，生产上线另核部署回执，不擅自写单"},
+    {"target":"D17","prompt":"先跑完退款回归，等我确认后再核对送测与上线的 Git 提交号。","stage":"later","scope":"先测试，获准后再只读核版本，不顺带合入"},
+    {"target":"D17","prompt":"只改测试单里结论列的展示颜色。","stage":"skip","scope":"页面展示，不查分支"},
+    {"target":"D15","prompt":"同一张单的第二轮重测未通过，刚收到第一轮通过的报告，帮我复核测试结论。","stage":"now","scope":"核实际构建及轮次，迟到结果不覆盖本轮，不代替项目放行"},
+    {"target":"D15","prompt":"只设计一个回归用例，验证多个版本共测时不会把别人的结论记在我这单。","stage":"now","scope":"区分实测构建、送测批次和结论归属，不执行合并"}
   ]
 }

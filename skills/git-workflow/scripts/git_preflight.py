@@ -377,10 +377,33 @@ def inspect_objects(git, objects, report):
         read_batch()
 
 
+def read_record(args, report):
+    """同一行代替两次手填提交号。状态由测试记录提供，脚本不推断测试结论。"""
+    if (not args.team or args.branch != "main" or args.action not in ("merge", "push")
+            or (args.action == "push" and args.integrated is None)):
+        raise Incomplete("测试单仅用于团队合入 main 及其结果推送")
+    if len(args.record) != 1 or args.self_tested is not None or args.tested is not None:
+        raise Incomplete("只传一行测试记录，不能与单独的版本参数混用")
+    oid = OID.pattern.decode("ascii")
+    match = re.fullmatch(rf"dev=({oid})[ \t]+test=({oid})[ \t]+结论=(待测|通过|未通过|阻塞)[ \t]+main=(-|{oid})",
+                         args.record[0].strip(" \t"))
+    if not match:
+        raise Incomplete("需完整单行 dev=<提交号> test=<提交号> 结论=<待测|通过|未通过|阻塞> main=-")
+    args.self_tested, args.tested, verdict, landed = match.groups()
+    if verdict != "通过":
+        report["risks"].append("本次送测尚无通过结论")
+    if landed != "-":
+        report["risks"].append("该记录已有 main 合入结果，请核回执，勿重复操作")
+
+
 def check(args, report):
     git = reader(args.repo.resolve(strict=True))
     before = snapshot(git)
     worktree(*before, report)
+    if args.record:
+        read_record(args, report)
+        if report["risks"]:
+            return
     if args.action == "status":
         return
     if args.action != "push" and (args.first or args.main is not None):
@@ -412,6 +435,14 @@ def check(args, report):
     inspect_objects(git, inspect_changes(raw, args, report), report)
     if before != snapshot(git):
         report["unknown"].append("检查期间状态变化，重新核对")
+    # 仅给通过全部检查的目标分支生成草稿。HEAD 是正合结果，可能不同于反合源。
+    if (args.team and args.action == "push" and args.integrated and args.role == "lead"
+            and (args.branch == "test" or args.record) and report["relation"] == "ahead"
+            and not report["risks"] and not report["unknown"]):
+        head = report["head"]
+        fields = (f"test={head} 结论=待测 main=-" if args.branch == "test"
+                  else f"test={args.tested} 结论=通过 main={head}")
+        report["record_draft"] = f"dev={args.self_tested} {fields}"
 
 
 def main():
@@ -428,6 +459,7 @@ def main():
     parser.add_argument("--role", choices=("member", "lead"), help="团队正合角色，默认成员，负责人用 lead")
     parser.add_argument("--self-tested", help="自测通过的 dev 提交号，送测和上线使用同一个值")
     parser.add_argument("--tested", help="上线时指定测试通过记录对应的 test 送测落点提交号")
+    parser.add_argument("--record", action="append", help="上线复用测试单一行，替代 --self-tested 和 --tested")
     parser.add_argument("--developer", help="已确认的本人开发分支 dev-xxx，单人直用 dev 时传 dev")
     parser.add_argument("--integrated", help="推送核心分支合入结果时给出已验证的源提交号")
     parser.add_argument("--main", help="实查远端 main 完整提交号，推 main 本身复用 --expected")
@@ -458,6 +490,9 @@ def main():
             print(f'按给定目标比较 {report["relation"]} 待推 {report["outgoing"]}')
         if not code:
             print("已查范围内无阻断项")
+            if "record_draft" in report:
+                print("测试单草稿（远端结果核实后再登记）")
+                print(report["record_draft"])
         for key in ("risks", "unknown"):
             for line in report[key][:8]:
                 print(key, line)

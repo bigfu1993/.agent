@@ -55,6 +55,8 @@ class PreflightTests(unittest.TestCase):
         self.assertNotIn(MARKER, result.stdout + result.stderr)
         self.assertEqual(result.returncode, code, result.stdout + result.stderr)
         data = json.loads(result.stdout)
+        if code or action != "push" or "--role" not in args or "lead" not in args:
+            self.assertNotIn("record_draft", data)
         self.assertEqual(bool(data["unknown"]), code == 2)
         if code != 2:
             self.assertEqual(bool(data["risks"]), code == 1)
@@ -433,6 +435,30 @@ class PreflightTests(unittest.TestCase):
         self.check("merge", *args, "--role", "member", *release, "--tested", a, code=1)
         self.check("merge", "--role", "lead", "--developer", "dev", *submit, code=2)
 
+    def test_record_only_accepts_one_passed_unreleased_pair(self):
+        a = self.candidate()
+        self.git("switch", "-q", "test")
+        self.git("merge", "-q", "--ff-only", a)
+        self.git("push", "-q", "origin", "test")
+        self.git("switch", "-qc", "temp-release", a)
+        target = ("--team", "--remote", "origin", "--branch", "main", "--expected", self.base)
+        lead = (*target, "--role", "lead")
+        line = f"dev={a} test={a} 结论=通过 main=-"
+        self.check("merge", *lead, "--record", line)
+        for result in ("待测", "未通过", "阻塞"):
+            self.check("merge", *lead, "--record", line.replace("通过", result), code=1)
+        self.check("merge", *lead, "--record", line.replace("main=-", "main=" + a), code=1)
+        for invalid in (line.replace(a, a[:8]), line + " 结论=未通过", line + "\n" + line,
+                        line.replace("通过", "有条件通过"), MARKER):
+            self.check("merge", *lead, "--record", invalid, code=2)
+        for extra in (("--record", line), ("--self-tested", a), ("--tested", a)):
+            self.check("merge", *lead, "--record", line, *extra, code=2)
+        self.check("merge", *target, "--role", "member", "--record", line, code=1)
+        self.check("status", "--record", line, code=2)
+        self.check("merge", "--team", "--role", "lead", "--branch", "test",
+                   "--expected", self.base, "--record", line, code=2)
+        self.check("merge", *lead, "--record", line.replace("test=" + a, "test=" + self.base), code=1)
+
     def test_isolated_delivery_excludes_parallel_test_and_later_dev(self):
         self.repo = self.repo.rename(self.root / "开发 worktree")
         a = self.candidate()
@@ -455,7 +481,10 @@ class PreflightTests(unittest.TestCase):
         self.check("merge", *submit, "--self-tested", c, code=1)
         self.git("switch", "-q", "test")
         self.git("merge", "-q", "--ff-only", s)
-        self.check("push", *submit, "--self-tested", a, "--integrated", s, "--main", self.base)
+        delivery = self.check("push", *submit, "--self-tested", a, "--integrated", s, "--main", self.base)
+        self.assertEqual(delivery["record_draft"], f"dev={a} test={s} 结论=待测 main=-")
+        self.git("push", "-q", "origin", "test")
+        self.assertEqual(self.git("rev-parse", "origin/test"), s)
         self.git("commit", "--allow-empty", "-qm", "later test")
         self.git("push", "-q", "origin", "test")
         self.git("switch", "-q", "main")
@@ -473,14 +502,30 @@ class PreflightTests(unittest.TestCase):
         self.git("merge", "-q", "--no-edit", main)
         approved = ("--self-tested", a, "--tested", s)
         verified = self.check("merge", *release, *approved)["head"]
+        record = delivery["record_draft"].replace("待测", "通过")
+        self.assertEqual(self.check("merge", *release, "--record", record)["head"], verified)
+        for wrong in (record.replace(a, c), record.replace(s, self.git("rev-parse", "test"))):
+            self.check("merge", *release, "--record", wrong, code=1)
         self.check("merge", *release, "--self-tested", a, "--tested",
                    self.git("rev-parse", "test"), code=1)
         self.git("switch", "-q", "main")
         self.git("merge", "-q", "--no-ff", "--no-edit", verified)
-        self.check("push", *release, *approved, "--integrated", verified)
+        legacy = self.check("push", *release, *approved, "--integrated", verified)
+        self.assertNotIn("record_draft", legacy)  # 不凭旧接口的版本号代填结论
+        args = (*release, "--integrated", verified, "--record")
+        self.check("push", *args, delivery["record_draft"], code=1)
+        self.check("push", *args, record, "--allow", "unrelated", code=1)
+        draft = self.check("push", *args, record)["record_draft"]
+        m = self.git("rev-parse", "main")
+        self.assertNotIn(m, (a, s, verified))
+        self.assertEqual(draft, f"dev={a} test={s} 结论=通过 main={m}")
+        self.assertEqual(self.git("rev-parse", "origin/main"), main)
         self.push_check("--team", "--integrated", verified, expected=main, code=1)
         self.check("push", *release, "--self-tested", a, "--integrated", verified, code=2)
         self.check("push", *release, *approved, "--integrated", s, code=1)
+        self.git("push", "-q", "origin", "main")
+        self.assertEqual(self.git("rev-parse", "origin/main"), m)
+        self.check("push", *args, draft, code=1)
         self.assertEqual(self.git("ls-tree", "--name-only", "main").splitlines(), ["app", "fix"])
         self.assertEqual(self.git("show", "main:app"), "source")
         for excluded in (b, c):
@@ -496,9 +541,11 @@ class PreflightTests(unittest.TestCase):
         args = ("--team", "--role", "lead", "--remote", "origin", "--branch", "test",
                 "--main", self.base, "--expected", self.base, "--integrated", source,
                 "--self-tested", source)
-        self.check("push", *args)
+        draft = self.check("push", *args)["record_draft"]
         self.git("push", "-q", "origin", "test")
         result = self.git("rev-parse", "test")
+        self.assertNotEqual(result, source)
+        self.assertEqual(draft, f"dev={source} test={result} 结论=待测 main=-")
         self.git("commit", "--allow-empty", "-qm", "unverified")
         self.check("push", *args, code=1)
         self.git("switch", "-qc", "temp-main", source)

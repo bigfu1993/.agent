@@ -1,6 +1,6 @@
 ---
 name: git-workflow
-description: Git 状态、历史、提交、分支同步、推送、反合、合并、冲突与回退。排除表单和事务。
+description: Git 状态、历史、提交、分支同步、推送、反合、合并、冲突、回退与送测版本。排除表单和事务。
 ---
 
 # Git 协作
@@ -16,6 +16,6 @@ description: Git 状态、历史、提交、分支同步、推送、反合、合
 
 同一授权有效时不重复问。写前复核版本与范围，变化则重算。疑似凭证先阻断并脱敏，确认泄露优先轮换。保留已有检查与保护。
 
-- 选分支、提交、推送或合并前读[提交与分支](references/branches.md)，用[只读预检](scripts/git_preflight.py)。查状态可直接用 Git。
+- 分支、提交、推送、合并及送测先读[提交与分支](references/branches.md)，用[只读预检](scripts/git_preflight.py)。查状态可用 Git。
 - [冲突](references/conflicts.md)核双方行为，即使自动合并成功。撤销、找回或结果不明看[恢复](references/recovery.md)。
-- 交回实际分支、提交、验证、保留改动和远端核实结果。未查或失败须明示。
+- 报实际分支、提交、验证、保留改动和远端核实结果。明示未查与失败项。

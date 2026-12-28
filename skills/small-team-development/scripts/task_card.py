@@ -30,15 +30,15 @@ def create_card(path, title, goal, items):
         "- 本次边界与权威依据｜\n"
         "- 负责人｜\n\n"
         f"{DECISION_HEADING}\n\n"
-        "- 已确认与依据｜\n- 替代的旧判断与影响范围｜\n- 待决与复验项｜\n\n"
+        "- 已确认与依据｜\n- 设计依据与重评条件｜\n- 替代的旧判断与影响范围｜\n- 待决与复验项｜\n\n"
         f"{QUEUE_HEADING}\n\n"
         f"{queue}"
-        "<!-- 按优先顺序写顶层复选项。受阻时以 **阻塞** 开头并记录原因。 -->\n\n"
+        "<!-- 按优先顺序写顶层复选项。受阻项及依赖它的事项以 **阻塞** 开头并记录原因。 -->\n\n"
         "## 实现边界\n\n"
-        "- 真实入口、负责业务规则的模块与数据源｜\n"
+        "- 真实入口、权威源、裁决与写入方、生效点｜\n"
         "<!-- 涉及契约、权限或持久数据变化时，补充影响、兼容性与恢复方式。 -->\n\n"
         "## 功能验收\n\n"
-        "- 场景与可观察结果｜\n"
+        "- 正反例、各入口应见结果与禁止副作用｜\n"
         "- 复现步骤、环境与实测结果｜\n"
     )
     with path.open("x", encoding="utf-8") as card:
@@ -71,7 +71,7 @@ def visible_lines(lines):
 def show_decisions(lines):
     """仅展示原卡的决定和待决，不从队列推断授权。兼容旧卡。"""
     active = False
-    for line in visible_lines(lines):
+    for line in lines:
         if SECTION.match(line):
             if active:
                 break
@@ -83,12 +83,18 @@ def show_decisions(lines):
 def report_next_item(path, decisions=False):
     """只读取任务队列。依赖未满足的事项由执行者先标记为阻塞。"""
     original = path.read_text(encoding="utf-8-sig").splitlines()
-    if decisions:
-        show_decisions(original)
     lines = visible_lines(original)
+    if decisions:
+        # 汇报前核完整卡片，防止示例截断或同名章节掩盖另一处待决。
+        body = list(lines)
+        for heading in (QUEUE_HEADING, DECISION_HEADING):
+            if sum(line.rstrip() == heading for line in body) > 1:
+                raise ValueError(f"重复小节「{heading[3:]}」，请核实任务卡")
+        lines = iter(body)
     if not any(line.rstrip() == QUEUE_HEADING for line in lines):
         raise ValueError(f"找不到「{QUEUE_HEADING[3:]}」小节")
 
+    candidate = None
     blocked = []
     checked = 0
     for line in lines:
@@ -102,11 +108,20 @@ def report_next_item(path, decisions=False):
             checked += 1
         elif item.startswith("**阻塞**"):
             blocked.append(item)
-        else:
-            print(item)
-            return
+        elif candidate is None:
+            candidate = item
+            if not decisions:
+                break
 
-    if blocked:
+    if decisions:
+        show_decisions(body)
+    if candidate is not None:
+        if decisions and blocked:
+            print("仍有阻塞，请核对候选项的前置依赖与授权。")
+            for item in blocked:
+                print(f"- {item}")
+        print(candidate)
+    elif blocked:
         print("暂无可执行项。队列中的阻塞原因如下。")
         for item in blocked:
             print(f"- {item}")
@@ -127,7 +142,7 @@ def main():
     create.add_argument("--item", type=single_line, action="append", default=[], help="一项可独立验收的结果，可重复")
     next_item = subcommands.add_parser("next", help="从任务卡读取下一项")
     next_item.add_argument("file", type=Path, help="任务卡路径")
-    next_item.add_argument("--decisions", action="store_true", help="在下一项前显示卡内已确认、替代和待决事项")
+    next_item.add_argument("--decisions", action="store_true", help="显示决策、待决和未解除的阻塞，再列候选项")
     args = parser.parse_args()
 
     try:

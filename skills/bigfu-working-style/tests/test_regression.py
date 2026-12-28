@@ -363,6 +363,21 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(actual, budget.guide_sections(folder, [
             "1", "2", "3", "6", "时序与不变量", "授权与批次", "边界与切换", "长流程审批", "4", "5", "7"]))
 
+    def test_design_review_and_implementation_share_one_optional_section(self):
+        folder = HERE.parent / "small-team-development"
+        topic = "设计边界"
+        review = budget.guide_sections(folder, ["3", topic])
+        self.assertEqual(len(review), 2)
+        self.assertIn(topic, review[0])
+        self.assertTrue(review[1].startswith("## " + topic + "\n"))
+        self.assertNotIn(review[1], budget.guide_sections(folder, ["常规"]))
+        # 设计后进入实施，复用仍可见的评审正文，不遗漏迁移专项。
+        seen = budget.select_guide(folder, ["3", topic], []).splitlines()[0].split()[1:]
+        delta = budget.select_guide(folder, ["迁移", topic], seen)
+        self.assertNotIn("## " + topic, delta)
+        self.assertIn("## 边界与切换", delta)
+        self.assertEqual(budget.guide_sections(folder, ["业务", topic]).count(review[1]), 1)
+
     def test_scenario_change_reads_only_new_visible_dependencies(self):
         def read(*args):
             return subprocess.run([sys.executable, "-B", HERE / "scripts/check_skills.py",

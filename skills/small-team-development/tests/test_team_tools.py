@@ -67,6 +67,47 @@ class TeamToolsTests(unittest.TestCase):
         self.next_item("## 交付顺序\n- [ ] 旧卡")
         self.assertEqual(self.invoke("task_card.py", "next", self.card, "--decisions").stdout.strip(), "旧卡")
 
+    def test_decisions_include_all_active_blockers_without_reordering(self):
+        source = (
+            "## 决策变更\n- 仍待批准\n## 交付顺序\n"
+            "- [ ] **阻塞** 核写入权\n- [x] **阻塞** 已解决\n"
+            "- [ ] 独立核对\n- [ ] 第二项\n- [ ] **阻塞** 核旧端契约\n"
+            "## 实现边界\n- [ ] **阻塞** 无关\n"
+        )
+        self.assertEqual(self.next_item(source), "独立核对")
+        result = self.invoke("task_card.py", "next", self.card, "--decisions").stdout
+        for term in ("仍待批准", "核写入权", "核旧端契约", "依赖"):
+            self.assertIn(term, result)
+        for term in ("已解决", "第二项", "无关"):
+            self.assertNotIn(term, result)
+        self.assertEqual(result.splitlines()[-1], "独立核对")
+        self.assertEqual(source, self.card.read_text(encoding="utf-8"))
+
+    def test_decisions_show_boundary_and_all_blocked_only_once(self):
+        self.invoke("task_card.py", "new", self.card, "--title", "审批", "--goal", "隔离",
+                    "--item", "**阻塞** 授权未定")
+        source = self.card.read_text(encoding="utf-8")
+        self.assertIn("设计依据与重评条件｜", source)
+        self.card.write_text(source.replace("设计依据与重评条件｜", "设计依据与重评条件｜写入方变化"),
+                             encoding="utf-8")
+        result = self.invoke("task_card.py", "next", self.card, "--decisions").stdout
+        self.assertIn("写入方变化", result)
+        self.assertEqual(result.count("授权未定"), 1)
+        self.assertIn("暂无可执行项", result)
+
+    def test_decisions_ignore_examples_and_reject_ambiguous_sections(self):
+        example = "## 决策变更\n- 已定\n## 交付顺序\n- [ ] 独立检查\n"
+        hidden = "## 交付顺序\n- [ ] **阻塞** 示例\n"
+        for start, end in (("```", "```"), ("<!--", "-->")):
+            self.next_item(example + start + "\n" + hidden + end)
+            self.assertEqual(self.invoke("task_card.py", "next", self.card, "--decisions").stdout,
+                             "- 已定\n独立检查\n")
+        for suffix in ("\n```\n", "## 决策变更\n- 冲突", hidden):
+            self.card.write_text(example + suffix, encoding="utf-8")
+            result = self.invoke("task_card.py", "next", self.card, "--decisions", code=1)
+            self.assertFalse(result.stdout)
+            self.assertTrue(result.stderr)
+
     def test_examples_hide_headings_tasks_and_section_breaks(self):
         for start, stop in (("```md", "```"), ("  ~~~~", "  ~~~~~"), ("<!--", "-->")):
             with self.subTest(start=start):

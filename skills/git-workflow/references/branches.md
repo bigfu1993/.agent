@@ -9,9 +9,9 @@
 
 ## 2. 精准提交
 
-1. 复用开发基线和 [change_scope.py](../../small-team-development/scripts/change_scope.py)。分开核原暂存、工作树、未跟踪和本次差异。逐块认领，同文件有歧义只停混合部分。不全量暂存，不用 reset 或 stash 挪走其他工作。
+1. 有开发基线先复用。用 `git status -sb --untracked-files=all`、`git diff --cached` 和 `git diff` 分核原暂存、工作树及未跟踪项。逐块认领，同文件有歧义只停混合部分。不全量暂存，不用 reset 或 stash 挪走其他工作。
 2. 按精确路径或差异块暂存，含特殊字符的路径用字面匹配。普通提交包含全部暂存，`commit --only` 会取选中路径的工作树版本。已有无关暂存必须隔离候选内容，无法证明隔离就停。用 `git diff --cached` 核完整候选与删除，验候选行为，避免未提交改动掩盖失败。
-3. 在技能目录用 `python3 -X utf8 -B scripts/git_preflight.py --repo "<工作树根>" --action commit --allow "<相对文件>"`，Windows 按[平台入口](../../bigfu-working-style/references/platforms.md)把 python3 换为 `& $py`。逐个传允许文件，改名含两端。清单外改动须逐一核对，未传清单只筛风险，不判归属。提交预检只支持普通索引和常规提交，临时索引、路径提交与合并另核实际候选。
+3. 已接入项目执行项目入口的 `check`，沿用以下预检参数。未接入时在技能目录用 `python3 -X utf8 -B scripts/git_preflight.py --repo "<工作树根>" --action commit --allow "<相对文件>"`，macOS、Linux 用 python3，Windows PowerShell 用 `py -3` 或 `& $py`（已核实的解释器路径）。均需 Git、Python 3.9+ 标准库，路径加引号，核退出码。逐个传允许文件，改名含两端。清单外改动须逐一核对，未传清单只筛风险，不判归属。提交预检只支持普通索引和常规提交，临时索引、路径提交与合并另核实际候选。
 4. 核 HEAD 和候选未变，以独立可撤销目标提交。复查提交的父、完整差异、用户剩余暂存和工作树，钩子改动也要比对。结果不符停后续同步。
 
 ## 3. 每次推送

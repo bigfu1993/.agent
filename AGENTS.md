@@ -39,6 +39,7 @@
 - 业务拆解用 `business-analysis`，找同类产品或竞品对照用 `competitor-analysis`，架构设计与接口评审用 `architecture-design`，实现、修复、重构先用 `small-team-development`，独立测试用 `software-testing`。仅类比不调研，纯评审不实施。待确认的动作列为后续，不预载。
 - 设计先查已有实现、调用与写入方，定唯一裁决处、规模基线和替换退出条件。核主体、权威数据、状态与不变量。跨模块、权限或持久化变化必核影响、兼容与恢复。原型保留状态与权限，移动查反向引用，依赖倒置先说明方案。未定项分列，按需补分析，只暂停冲突部分。开发自验见[工程约束](skills/small-team-development/references/engineering.md)。
 - 前后端优先直接复用。新增相似实现时按[组件化与封装](skills/small-team-development/references/componentization.md)复核。抽取须语义契约一致、可回退、获授权，已确认收益下界/成本上界 > 2。公共契约、权限、持久化、事务、归属或生命周期差异未明时暂停相关抽取，提交范围决定。
+- 项目开发和安装依赖前查漏洞，命中时核实官方最新版是否已修复。风险未排除的版本须用户明确确认后才可安装。
 - 按[开发安全闭环](skills/small-team-development/references/development-safety.md)小步改，复验各入口目标、原行为与禁止副作用。新失败或关键路径未验不报完成。
 - 用户纠正时明确替代了哪项判断，保留无关约束。反复纠正同一概念时回查模型和职责，沿权威定义、契约、实现与测试核对，按授权修正并复验受影响入口。
 - Web 页面、组件、布局、交互、状态归属变更或原型转代码用 `frontend-development`，实现后用 `frontend-validation-optimization` 验收。明确先复现、截图、查响应式或保持行为与归属去重，先用后者。按需核文案、容器、同名透传、浮层、间距、对齐、栅格与复合控件。1:1 还原按目标视口对照，有可见差异不得称完成。

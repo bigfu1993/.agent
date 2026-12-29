@@ -7,7 +7,7 @@ description: Web 复现、截图、验收与等价去重。改功能或归属后
 
 只读仅报证据、影响和建议。改功能、布局或归属用 `frontend-development` 后再验。
 
-- 界面读[视觉核验](references/visual.md)“页面与控件”。按任务加布局测量、动效、还原或栅格段。
+- 界面读[视觉核验](references/visual.md)“页面与控件”。按需查运行时异常、布局测量、动效、还原或栅格。
 - 重构或迁移按[优化与迁移](references/refactor.md)选段，核授权、设计、调用方与界面。抽取对比重复实现与总代码量。
 
 ## 复验

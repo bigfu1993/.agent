@@ -3,6 +3,12 @@
   "targets": {"W01": "frontend-development", "W02": "frontend-validation-optimization", "W03": "humanizer-zh", "G08": "game-ui-asset-pipeline", "D11": "small-team-development", "D12": "bigfu-working-style", "W05": "write-case-study-reports", "D13": "business-analysis", "D14": "architecture-design", "D15": "software-testing", "D16": "competitor-analysis", "D17": "git-workflow"},
   "samples": {"order":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/order/OrderManagement.java","inventory":"https://raw.githubusercontent.com/spring-projects/spring-modulith/main/spring-modulith-examples/spring-modulith-example-full/src/main/java/example/inventory/InventoryManagement.java","invoice":"https://raw.githubusercontent.com/camunda/camunda-bpm-platform/master/examples/invoice/src/main/resources/invoice.v2.bpmn"},
   "cases": [
+    {"target": "W01", "prompt": "用户点击导出被拒绝，页面无可用处理动作，帮我实现错误反馈。", "stage": "now", "scope": "用 message 展示错误并可复制本次脱敏日志，点击来源不决定弹窗"},
+    {"target": "W01", "prompt": "网页后台刷新遇到登录过期，提供重新登录入口，落实反馈。", "stage": "now", "scope": "提供重新登录弹窗和复制日志按钮，不挤动布局"},
+    {"target": "W01", "prompt": "只给后台工作进程的失败日志加追踪号，不改界面。", "stage": "skip", "scope": "仅后台日志，不引入界面"},
+    {"target": "W02", "prompt": "只复现网页保存失败提示挤动表格的问题，不改代码。", "stage": "now", "scope": "核报错节点和提示前中后行列位置，只读不改"},
+    {"target": "W02", "prompt": "先实现网页保存冲突时的手动解决入口，然后验证移动端。", "stage": "later", "scope": "实现后再验弹窗处理、日志复制和布局"},
+    {"target": "D15", "prompt": "为两个请求同时失败、剪贴板被拒设计独立回归。", "stage": "now", "scope": "核日志脱敏和归属、手动复制、无假成功及无重复提交"},
     {"target": "W02", "prompt": "为商品页新增一个批量归档按钮。", "stage": "later", "scope": "先实现，完成后验收"},
     {"target": "W02", "prompt": "批量归档按钮已经上线，只复现手机点击无响应。", "stage": "now", "scope": "只读复现"},
     {"target": "W02", "prompt": "后台退款任务只改数据库索引。", "stage": "skip", "scope": "无前端任务"},

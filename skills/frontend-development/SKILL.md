@@ -1,6 +1,6 @@
 ---
 name: frontend-development
-description: 设计或实现 Web 页面、组件、路由和交互，含原型转代码与状态归属变更。
+description: Web 页面、组件、路由、交互及异常反馈设计开发，含原型转代码与状态归属。
 ---
 
 # 前端设计与实现
@@ -15,6 +15,6 @@ description: 设计或实现 Web 页面、组件、路由和交互，含原型�
 
 - 新应用、目录、布局壳、路由、依赖、工具链、样式技术、类型、导入、API 或代理查[工程结构](references/project.md)。
 - 数据、事件或命令读[状态归属](references/state.md)开头。透传、Provider、跨页浮层分别加对应小节。非 React 项目沿用本框架的等价契约。
-- 可见内容、表单、DOM、响应式、复合控件或还原查[界面与交互](references/layout.md)通则和相关小节。原型加“原型到代码”。
+- 界面内容、表单、DOM、响应式、复合控件、运行时异常或还原查[界面与交互](references/layout.md)通则和对应段。原型加“原型到代码”。
 
 正式功能验后端与页面回读。模拟限明确的原型或本地演示，核保留入口与隔离。完成后用 `frontend-validation-optimization` 验收。只读评审仅报告证据、影响与建议。
